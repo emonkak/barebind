@@ -43,17 +43,6 @@ describe('Dependency injection', () => {
     }
   }
 
-  it('injects the instance provided by itself', async () => {
-    const App = createComponent(function App() {
-      this.provide(new Context('hello'));
-      const context = this.inject(Context);
-      return html`<div>${context.value}</div>`;
-    });
-
-    await root.render(App({})).finished;
-    expect(container.innerHTML).toBe('<div>hello</div>');
-  });
-
   it('injects the instance provided by the parent', async () => {
     const Child = createComponent(function Child() {
       const context = this.inject(Context);
@@ -103,11 +92,14 @@ describe('Dependency injection', () => {
   });
 
   it('injects the last provided instance', async () => {
+    const Child = createComponent(function Child() {
+      const context = this.inject(Context);
+      return html`<div>${context.value}</div>`;
+    });
     const App = createComponent(function App() {
       this.provide(new Context('first'));
       this.provide(new Context('second'));
-      const context = this.inject(Context);
-      return html`<div>${context.value}</div>`;
+      return Child({});
     });
 
     await root.render(App({})).finished;
@@ -126,12 +118,15 @@ describe('Dependency injection', () => {
 
   it('injects the instance after rendering', async () => {
     let context: Context | undefined;
-    const App = createComponent(function App() {
-      this.provide(new Context('a'));
+    const Child = createComponent(function Child() {
       this.useEffect(() => {
         context = this.inject(Context);
       });
       return null;
+    });
+    const App = createComponent(function App() {
+      this.provide(new Context('a'));
+      return Child({});
     });
 
     await root.render(App({})).finished;
@@ -256,6 +251,16 @@ describe('Dependency injection', () => {
     expect(container.innerHTML).toBe(
       '<select><option value="foo">foo</option><option value="bar" selected="">bar</option><!----></select>',
     );
+  });
+
+  it('does not inject the instance provided by itself', async () => {
+    const App = createComponent(function App() {
+      this.provide(new Context('hello'));
+      this.inject(Context);
+      return null;
+    });
+
+    await expect(root.render(App({})).finished).rejects.toThrow(RenderError);
   });
 
   it('throws when injectable is not found', async () => {

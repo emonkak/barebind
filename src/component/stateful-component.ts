@@ -148,7 +148,7 @@ export class RenderContext {
   inject<TInstance, TDefault = never>(
     injectable: Injectable<TInstance, TDefault>,
   ): TInstance | TDefault {
-    let injection: Injection | null = this._injection;
+    let injection: Injection | null = this._node.injection;
     while (injection !== null) {
       const instance = injection.instance;
       if (instance instanceof injectable) {
