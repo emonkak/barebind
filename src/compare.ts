@@ -1,3 +1,5 @@
+import type { Injection } from './abstractions.js';
+
 export const { hasOwn, is, keys } = Object;
 
 export function areDependenciesChanged(
@@ -7,6 +9,24 @@ export function areDependenciesChanged(
   return (
     oldDeps == null || newDeps == null || !sequentialEqual(oldDeps, newDeps)
   );
+}
+
+export function areInjectionsEqual(
+  oldInjection: Injection | null,
+  newInjection: Injection | null,
+): boolean {
+  while (oldInjection !== newInjection) {
+    if (
+      oldInjection === null ||
+      newInjection === null ||
+      oldInjection.instance !== newInjection.instance
+    ) {
+      return false;
+    }
+    oldInjection = oldInjection.next;
+    newInjection = newInjection.next;
+  }
+  return true;
 }
 
 export function isObject<T>(value: T): value is T & object {

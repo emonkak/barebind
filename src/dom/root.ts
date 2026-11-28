@@ -1,20 +1,24 @@
 import type {
   Dispatcher,
   HostContainer,
-  RenderNode,
+  RenderRoot,
   UpdateHandle,
   UpdateOptions,
 } from '../abstractions.js';
 import { mount, noop, patch, unmount } from '../commit.js';
 import { Lane } from '../lane.js';
-import { createScope } from '../scope.js';
 import { wrap } from '../vnode.js';
 import { ContainerPart } from './part.js';
 
 export class DOMRoot {
   private readonly _dispatcher: Dispatcher;
   private readonly _container: HostContainer;
-  private _root: RenderNode | null = null;
+  private readonly _root: RenderRoot = {
+    type: this,
+    level: 0,
+    parent: null,
+    children: [],
+  };
   private _version: number = 0;
 
   constructor(dispatcher: Dispatcher, container: HostContainer) {
@@ -23,42 +27,41 @@ export class DOMRoot {
   }
 
   render(value: unknown, options?: UpdateOptions): UpdateHandle {
-    const scope = createScope(this);
     return this._dispatcher.schedule(
       {
-        scope,
+        scope: this._root,
         pendingLanes: Lane.AllLanes,
         prepare: (dispatcher) => {
           const element = wrap(value);
-          const oldRoot = this._root;
+          const oldRoot = this._root.children[0];
           const version = ++this._version;
-          if (oldRoot !== null) {
+          if (oldRoot !== undefined) {
             const newRoot = dispatcher.diff(
               oldRoot,
               element,
-              0,
               null,
-              scope,
-              false,
+              0,
+              this._root,
             );
             return () => {
               if (this._version === version) {
                 patch(oldRoot, newRoot);
-                this._root = newRoot;
+                this._root.children = [newRoot];
               }
             };
           } else {
             const newRoot = dispatcher.build(
               element,
-              0,
               null,
-              scope,
+              0,
+              this._root,
               new ContainerPart(this._container),
+              1,
             );
             return () => {
               if (this._version === version) {
                 mount(newRoot);
-                this._root = newRoot;
+                this._root.children = [newRoot];
               }
             };
           }
@@ -69,19 +72,18 @@ export class DOMRoot {
   }
 
   unmount(options?: UpdateOptions): UpdateHandle {
-    const scope = createScope(this);
     return this._dispatcher.schedule(
       {
-        scope,
+        scope: this._root,
         pendingLanes: Lane.AllLanes,
         prepare: () => {
-          const root = this._root;
+          const root = this._root.children[0];
           const version = ++this._version;
-          return root !== null
+          return root !== undefined
             ? () => {
                 if (this._version === version) {
                   unmount(root);
-                  this._root = null;
+                  this._root.children = [];
                 }
               }
             : noop;

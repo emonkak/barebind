@@ -1,11 +1,15 @@
-import type { Scope } from './abstractions.js';
+import type { RenderNode, Scope } from './abstractions.js';
 
 export function captureOwnerStack(scope: Scope): object[] {
   const ownerStack: object[] = [];
-  let current: Scope | null = scope;
+  let current: Scope | RenderNode | null = scope;
 
   do {
-    ownerStack.push(current.owner);
+    switch (typeof current.type) {
+      case 'object':
+      case 'function':
+        ownerStack.push(current.type);
+    }
     current = current.parent;
   } while (current !== null);
 

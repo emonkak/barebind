@@ -1,5 +1,4 @@
 import {
-  type Commit,
   type Component,
   type ComponentRenderer,
   type Dispatcher,
@@ -8,19 +7,16 @@ import {
   type Lanes,
   type RenderNode,
   type RenderResult,
-  type Scope,
-  type UnitOfWork,
   type UpdateHandle,
   type UpdateOptions,
   type VComponent,
   VNode,
 } from '../abstractions.js';
-import { isCommitted, isDetached, noop, patch } from '../commit.js';
 import { areDependenciesChanged, is } from '../compare.js';
 import { RenderError } from '../error.js';
 import { Lane } from '../lane.js';
-import { areScopesDirty, enterScope } from '../scope.js';
 import { Ref, wrap } from '../vnode.js';
+import { UpdateComponent } from './unit-of-work.js';
 
 const enum HookType {
   FINALIZER = 0,
@@ -122,13 +118,9 @@ type Usable<TReturn> = HookObject<TReturn> | HookFunction<TReturn>;
 
 export class RenderContext {
   /** @internal */
-  _pendingNode: RenderNode.ComponentNode;
+  _node: RenderNode.ComponentNode;
   /** @internal */
-  _pendingScope: Scope.Child;
-  /** @internal */
-  _currentNode: RenderNode.ComponentNode | null = null;
-  /** @internal */
-  _currentScope: Scope.Child | null = null;
+  _injection: Injection | null;
   /** @internal */
   _dispatcher: Dispatcher;
   /** @internal */
@@ -138,29 +130,25 @@ export class RenderContext {
   /** @internal */
   _hookIndex: number = 0;
 
-  constructor(
-    node: RenderNode.ComponentNode,
-    scope: Scope.Child,
-    dispatcher: Dispatcher,
-  ) {
-    this._pendingNode = node;
-    this._pendingScope = scope;
+  constructor(node: RenderNode.ComponentNode, dispatcher: Dispatcher) {
+    this._node = node;
+    this._injection = node.injection;
     this._dispatcher = dispatcher;
     this._renderLanes = dispatcher.renderLanes;
   }
 
   forceUpdate(options?: UpdateOptions): UpdateHandle {
-    const unitOfWork = new UpdateStatefulComponent(this);
+    const unitOfWork = new UpdateComponent(this._node);
     const handle = this._dispatcher.schedule(unitOfWork, options);
     this._renderLanes &= ~handle.lanes;
-    this._pendingNode.state.pendingLanes |= handle.lanes;
+    this._node.state.pendingLanes |= handle.lanes;
     return handle;
   }
 
   inject<TInstance, TDefault = never>(
     injectable: Injectable<TInstance, TDefault>,
   ): TInstance | TDefault {
-    let injection: Injection | null = this._pendingScope.injection;
+    let injection: Injection | null = this._injection;
     while (injection !== null) {
       const instance = injection.instance;
       if (instance instanceof injectable) {
@@ -177,9 +165,9 @@ export class RenderContext {
   }
 
   provide<T extends object>(instance: T): void {
-    this._pendingScope.injection = {
+    this._injection = {
       instance,
-      next: this._pendingScope.injection,
+      next: this._injection,
     };
   }
 
@@ -400,7 +388,6 @@ export function createComponent<TProps = {}, TReturn = unknown>(
 class StatefulComponentRenderer<TProps = any, TReturn = unknown>
   implements ComponentRenderer<TProps>
 {
-  /** @internal */
   private readonly _componentFn: StatefulComponentFunction<TProps, TReturn>;
   private readonly _arePropsEqual: (
     oldProps: TProps,
@@ -426,115 +413,31 @@ class StatefulComponentRenderer<TProps = any, TReturn = unknown>
 
   render(
     node: RenderNode.ComponentNode<TProps>,
-    scope: Scope,
     dispatcher: Dispatcher,
   ): RenderResult {
-    const oldScope = this._context?._pendingScope;
-    const newScope = enterScope(scope, node.type);
     if (this._context !== null) {
-      resetContext(this._context, node, newScope, dispatcher);
+      resetContext(this._context, node, dispatcher);
     } else {
-      this._context = new RenderContext(node, newScope, dispatcher);
+      this._context = new RenderContext(node, dispatcher);
     }
     try {
       const element = wrap(this._componentFn.call(this._context, node.props));
-      const dirty =
-        oldScope === undefined || areScopesDirty(oldScope, newScope);
       finalizeContext(this._context);
       return {
         element,
-        scope: Object.freeze(newScope),
-        consumedLanes: this._context._renderLanes,
-        dirty,
+        injection: this._context._injection,
+        finishedLanes: this._context._renderLanes,
       };
     } catch (cause) {
-      throw RenderError.withScope(
-        newScope,
-        'An error occurred during rendering.',
-        {
-          cause,
-        },
-      );
-    } finally {
-      this._context!._renderLanes = Lane.NoLanes;
+      throw RenderError.withScope(node, 'An error occurred during rendering.', {
+        cause,
+      });
     }
   }
 
-  shouldRender(oldProps: TProps, newProps: TProps): boolean {
+  shouldUpdate(oldProps: TProps, newProps: TProps): boolean {
     const arePropsEqual = this._arePropsEqual;
     return !arePropsEqual(oldProps, newProps);
-  }
-}
-
-class UpdateStatefulComponent implements UnitOfWork {
-  private readonly _context: RenderContext;
-
-  constructor(context: RenderContext) {
-    this._context = context;
-  }
-
-  get scope(): Scope {
-    return this._context._pendingScope;
-  }
-
-  get pendingLanes(): Lanes {
-    return this._context._pendingNode.state.pendingLanes;
-  }
-
-  prepare(dispatcher: Dispatcher): Commit {
-    const {
-      _pendingNode: pendingNode,
-      _pendingScope: pendingScope,
-      _currentNode: currentNode,
-      _currentScope: currentScope,
-    } = this._context;
-    let targetNode: RenderNode;
-    let targetScope: Scope;
-
-    if (pendingNode.state.txId === dispatcher.txId) {
-      targetNode = pendingNode;
-      targetScope = pendingScope;
-    } else {
-      targetNode = currentNode ?? pendingNode;
-      targetScope = currentScope ?? pendingScope;
-    }
-
-    if (isDetached(targetNode)) {
-      return noop;
-    }
-
-    targetNode.state.txId = dispatcher.txId;
-
-    const result = targetNode.state.renderer.render(
-      targetNode,
-      targetScope.parent,
-      dispatcher,
-    );
-    const version = ++targetNode.state.version;
-    targetNode.state.pendingLanes &= ~result.consumedLanes;
-
-    const oldChild = targetNode.children[0]!;
-    const newChild = dispatcher.diff(
-      oldChild,
-      result.element,
-      0,
-      targetNode,
-      result.scope,
-      result.dirty,
-    );
-
-    if (!isCommitted(targetNode)) {
-      targetNode.children = [newChild];
-      return noop;
-    }
-
-    return () => {
-      if (isCommitted(targetNode) && targetNode.state.version === version) {
-        patch(oldChild, newChild);
-        targetNode.state.renderer.afterCommit();
-        targetNode.children = [newChild];
-      }
-    };
   }
 }
 
@@ -546,8 +449,6 @@ function commitContext(context: RenderContext): void {
       hook.dirty = false;
     }
   }
-  context._currentNode = context._pendingNode;
-  context._currentScope = context._pendingScope;
 }
 
 function ensureHookType<TExpectedType extends Hook['type']>(
@@ -586,18 +487,15 @@ function releaseContext(context: RenderContext): void {
       hook.cleanup = undefined;
     }
   }
-  context._currentNode = null;
-  context._currentScope = null;
 }
 
 function resetContext(
   context: RenderContext,
   node: RenderNode.ComponentNode,
-  scope: Scope.Child,
   dispatcher: Dispatcher,
 ): void {
-  context._pendingNode = node;
-  context._pendingScope = scope;
+  context._node = node;
+  context._injection = node.injection;
   context._dispatcher = dispatcher;
   context._renderLanes = dispatcher.renderLanes;
   context._hookIndex = 0;

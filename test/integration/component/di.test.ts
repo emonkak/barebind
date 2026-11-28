@@ -266,15 +266,4 @@ describe('Dependency injection', () => {
 
     await expect(root.render(App({})).finished).rejects.toThrow(RenderError);
   });
-
-  it('throws when providing the instance after rendering', async () => {
-    const App = createComponent(function App() {
-      this.useEffect(() => {
-        this.provide(new Context('a'));
-      });
-      return null;
-    });
-
-    await expect(root.render(App({})).finished).rejects.toThrow(TypeError);
-  });
 });

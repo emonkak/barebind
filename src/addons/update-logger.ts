@@ -72,7 +72,7 @@ function emitLog(
   const priority = getPriorityFromLanes(update.lanes);
   const mode = getCommitMode(update.lanes);
   const scope = update.unitOfWork.scope;
-  const ownerName = nameOf(scope.owner);
+  const ownerName = nameOf(scope.type);
   const ownerStack = captureOwnerStack(scope).map(nameOf).join(' > ');
 
   logger.groupCollapsed(

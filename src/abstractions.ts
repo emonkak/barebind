@@ -43,10 +43,9 @@ export interface ComponentRenderer<TProps> {
   beforeUnmount(): void;
   render(
     node: RenderNode.ComponentNode<TProps>,
-    scope: Scope,
     dispatcher: Dispatcher,
   ): RenderResult;
-  shouldRender(oldProps: TProps, newProps: TProps): boolean;
+  shouldUpdate(oldProps: TProps, newProps: TProps): boolean;
 }
 
 export interface Dispatcher {
@@ -54,18 +53,18 @@ export interface Dispatcher {
   readonly txId: number;
   build(
     element: VElement,
+    injection: Injection | null,
     index: number,
-    parent: RenderNode | null,
-    scope: Scope,
+    parent: RenderRoot | RenderNode | null,
     part: Part,
+    level: number,
   ): RenderNode;
   diff(
     oldNode: RenderNode,
     newElement: VElement,
+    injection: Injection | null,
     index: number,
-    parent: RenderNode | null,
-    scope: Scope,
-    dirty: boolean,
+    parent: RenderRoot | RenderNode | null,
   ): RenderNode;
   nextIdentifier(): string;
   nextTransition(): number;
@@ -157,12 +156,14 @@ export namespace RenderNode {
     type: TElement['type'];
     props: TElement['props'];
     key: TElement['key'];
+    injection: Injection | null;
     index: number;
-    parent: RenderNode | null;
+    parent: RenderRoot | RenderNode | null;
     children: RenderNode[];
-    part: Part;
-    state: TState;
     flags: number;
+    part: Part;
+    level: number;
+    state: TState;
   }
 
   export interface BindNode extends Node<VBind, null> {}
@@ -178,6 +179,7 @@ export namespace RenderNode {
         txId: number;
         version: number;
         pendingLanes: Lanes;
+        connectedNode: RenderNode.ComponentNode<TProps> | null;
       }
     > {}
 
@@ -192,28 +194,18 @@ export namespace RenderNode {
 
 export interface RenderResult {
   element: VElement;
-  scope: Scope;
-  consumedLanes: Lanes;
-  dirty: boolean;
+  injection: Injection | null;
+  finishedLanes: Lanes;
 }
 
-export type Scope = Scope.Root | Scope.Child;
-
-export namespace Scope {
-  export interface Root {
-    readonly owner: object;
-    readonly parent: null;
-    readonly level: number;
-    injection: Injection | null;
-  }
-
-  export interface Child {
-    readonly owner: object;
-    readonly parent: Scope;
-    readonly level: number;
-    injection: Injection | null;
-  }
+export interface RenderRoot {
+  type: object;
+  level: number;
+  parent: null;
+  children: RenderNode[];
 }
+
+export type Scope = RenderRoot | RenderNode.ComponentNode;
 
 export type TemplateMode = 'html' | 'math' | 'svg' | 'textarea';
 

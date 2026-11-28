@@ -4,6 +4,7 @@ import {
   MutationType,
   NodeFlag,
   type RenderNode,
+  type RenderRoot,
 } from './abstractions.js';
 
 export function isCommitted(node: RenderNode): boolean {
@@ -37,6 +38,7 @@ function afterCommit(node: RenderNode): void {
     }
     if (typeof node.type === 'function') {
       node.state.renderer.afterCommit();
+      node.state.connectedNode = node;
     }
     node.flags |= NodeFlag.Committed;
   }
@@ -46,7 +48,7 @@ function applyPatch(
   oldNode: RenderNode,
   newNode: RenderNode,
   index: number,
-  parent: RenderNode | null,
+  parent: RenderRoot | RenderNode | null,
 ): void {
   if (oldNode === newNode) {
     reparentChild(oldNode, index, parent);
@@ -125,11 +127,12 @@ function getChildHostNode(node: RenderNode): HostNode | null {
 
 function getSiblingHostNode(node: RenderNode): HostNode | null {
   const ownPart = node.part;
+  let current: RenderNode = node;
+  let parent: RenderRoot | RenderNode | null = node.parent;
   // A null parent means either the node is detached or it is the root node.
-  while (node.parent !== null) {
-    const parent = node.parent;
+  while (parent !== null) {
     const children = parent.children;
-    for (let i = node.index + 1, l = children.length; i < l; i++) {
+    for (let i = current.index + 1, l = children.length; i < l; i++) {
       const child = children[i]!;
       if (child.part !== ownPart) {
         break;
@@ -139,7 +142,11 @@ function getSiblingHostNode(node: RenderNode): HostNode | null {
         return hostNode;
       }
     }
-    node = parent;
+    if (parent.parent === null) {
+      break;
+    }
+    current = parent;
+    parent = current.parent;
   }
   return null;
 }
@@ -172,7 +179,7 @@ function moveChild(child: RenderNode, afterNode: HostNode | null): void {
 function reparentChild(
   child: RenderNode,
   index: number,
-  parent: RenderNode | null,
+  parent: RenderRoot | RenderNode | null,
 ): void {
   child.index = index;
   child.parent = parent;
@@ -189,6 +196,7 @@ function unmountChild(child: RenderNode, cascade: boolean = false): void {
   } else {
     if (typeof child.type === 'function') {
       child.state.renderer.beforeUnmount();
+      child.state.connectedNode = null;
     }
     for (const grandchild of child.children) {
       unmountChild(grandchild, cascade);

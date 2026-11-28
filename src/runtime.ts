@@ -5,13 +5,13 @@ import {
   type Dispatcher,
   Fragment,
   type HostAdapter,
+  type Injection,
   type Middleware,
   type Mutation,
   MutationType,
   NodeFlag,
   type Part,
   type RenderNode,
-  type Scope,
   type UnitOfWork,
   type Update,
   type UpdateHandle,
@@ -20,6 +20,7 @@ import {
   type VPortal,
   type VTemplate,
 } from './abstractions.js';
+import { areInjectionsEqual } from './compare.js';
 import {
   getHighestPriorityLane,
   getPriorityFromLanes,
@@ -68,42 +69,48 @@ export class Runtime implements Dispatcher {
 
   build(
     element: VElement,
+    injection: Injection | null,
     index: number,
     parent: RenderNode | null,
-    scope: Scope,
     part: Part,
+    level: number,
   ): RenderNode {
     if (element.type === Bind) {
       return {
         type: element.type,
         props: element.props,
         key: element.key,
+        injection,
         index,
         parent,
         children: [],
-        part,
-        state: null,
         flags: NodeFlag.NoFlags,
+        part,
+        level,
+        state: null,
       };
     } else if (element.type === Fragment) {
       const node: RenderNode.FragmentNode = {
         type: element.type,
         props: element.props,
         key: element.key,
+        injection,
         index,
         parent,
         children: new Array(element.children.length),
-        part,
-        state: { mutations: [] },
         flags: NodeFlag.NoFlags,
+        part,
+        level,
+        state: { mutations: [] },
       };
       for (let i = 0, l = element.children.length; i < l; i++) {
         node.children[i] = this.build(
           element.children[i]!,
+          injection,
           i,
           node,
-          scope,
           part.splitPart(),
+          level + 1,
         );
       }
       return node;
@@ -112,25 +119,29 @@ export class Runtime implements Dispatcher {
         type: element.type,
         props: element.props,
         key: element.key,
+        injection,
         index,
         parent,
         children: new Array(1),
+        flags: NodeFlag.NoFlags,
         part,
+        level,
         state: {
           renderer: element.type.createRenderer(),
           txId: this._txCount,
           version: 0,
           pendingLanes: Lane.NoLanes,
+          connectedNode: null,
         },
-        flags: NodeFlag.NoFlags,
       };
-      const result = node.state.renderer.render(node, scope, this);
+      const result = node.state.renderer.render(node, this);
       node.children[0] = this.build(
         result.element,
+        result.injection,
         0,
         node,
-        result.scope,
         part,
+        level + 1,
       );
       return node;
     } else {
@@ -141,20 +152,23 @@ export class Runtime implements Dispatcher {
         type: element.type,
         props: element.props,
         key: element.key,
+        injection,
         index,
         parent,
         children: new Array(element.children.length),
-        part,
-        state: { block },
         flags: NodeFlag.NoFlags,
+        part,
+        level,
+        state: { block },
       };
       for (let i = 0, l = element.children.length; i < l; i++) {
         node.children[i] = this.build(
           element.children[i]!,
+          injection,
           i,
           node,
-          scope,
           block.parts[i]!,
+          level + 1,
         );
       }
       return node;
@@ -164,26 +178,32 @@ export class Runtime implements Dispatcher {
   diff(
     oldNode: RenderNode,
     newElement: VElement,
+    injection: Injection | null,
     index: number,
     parent: RenderNode | null,
-    scope: Scope,
-    dirty: boolean,
   ): RenderNode {
     if (oldNode.type !== newElement.type || oldNode.key !== newElement.key) {
-      return this.build(newElement, index, parent, scope, oldNode.part);
+      return this.build(
+        newElement,
+        injection,
+        index,
+        parent,
+        oldNode.part,
+        oldNode.level,
+      );
     }
 
     if (
-      !dirty &&
       (typeof newElement.type === 'function'
         ? ((oldNode as RenderNode.ComponentNode).state.pendingLanes &
             this._renderLanes) ===
             Lane.NoLanes &&
-          !(oldNode as RenderNode.ComponentNode).state.renderer.shouldRender(
+          !(oldNode as RenderNode.ComponentNode).state.renderer.shouldUpdate(
             oldNode.props,
             newElement.props,
           )
-        : oldNode.props === newElement.props)
+        : oldNode.props === newElement.props) &&
+      areInjectionsEqual(oldNode.injection, injection)
     ) {
       return oldNode;
     }
@@ -193,32 +213,35 @@ export class Runtime implements Dispatcher {
         type: newElement.type,
         props: newElement.props,
         key: newElement.key,
+        injection,
         index,
         parent,
         children: [],
-        part: oldNode.part,
-        state: (oldNode as RenderNode.BindNode).state,
         flags: NodeFlag.NoFlags,
+        part: oldNode.part,
+        level: oldNode.level,
+        state: (oldNode as RenderNode.BindNode).state,
       };
     } else if (newElement.type === Fragment) {
       const newNode: RenderNode.FragmentNode = {
         type: newElement.type,
         props: newElement.props,
         key: newElement.key,
+        injection,
         index,
         parent,
         children: new Array(newElement.children.length),
-        part: oldNode.part,
-        state: (oldNode as RenderNode.FragmentNode).state,
         flags: NodeFlag.NoFlags,
+        part: oldNode.part,
+        level: oldNode.level,
+        state: (oldNode as RenderNode.FragmentNode).state,
       };
       newNode.state.mutations = diffChildren(
         this,
+        injection,
         oldNode,
         newNode,
         newElement.children,
-        scope,
-        dirty,
       );
       return newNode;
     } else if (typeof newElement.type === 'function') {
@@ -226,24 +249,25 @@ export class Runtime implements Dispatcher {
         type: newElement.type,
         props: newElement.props,
         key: newElement.key,
+        injection,
         index,
         parent,
         children: new Array(1),
-        part: oldNode.part,
-        state: (oldNode as RenderNode.ComponentNode).state,
         flags: NodeFlag.NoFlags,
+        part: oldNode.part,
+        level: oldNode.level,
+        state: (oldNode as RenderNode.ComponentNode).state,
       };
       newNode.state.txId = this._txCount;
-      const result = newNode.state.renderer.render(newNode, scope, this);
+      const result = newNode.state.renderer.render(newNode, this);
       newNode.state.version++;
-      newNode.state.pendingLanes &= ~result.consumedLanes;
+      newNode.state.pendingLanes &= ~result.finishedLanes;
       newNode.children[0] = this.diff(
         oldNode.children[0]!,
         result.element,
+        result.injection,
         0,
         newNode,
-        result.scope,
-        dirty || result.dirty,
       );
       return newNode;
     } else {
@@ -251,21 +275,22 @@ export class Runtime implements Dispatcher {
         type: newElement.type,
         props: newElement.props,
         key: newElement.key,
+        injection,
         index,
         parent,
         children: new Array(newElement.children.length),
-        part: oldNode.part,
-        state: (oldNode as RenderNode.BlockNode).state,
         flags: NodeFlag.NoFlags,
+        part: oldNode.part,
+        level: oldNode.level,
+        state: (oldNode as RenderNode.BlockNode).state,
       };
       for (let i = 0, l = newElement.children.length; i < l; i++) {
         newNode.children[i] = this.diff(
           oldNode.children[i]!,
           newElement.children[i]!,
+          injection,
           i,
           newNode,
-          scope,
-          dirty,
         );
       }
       return newNode;
@@ -374,17 +399,17 @@ function compareUpdates(update1: Update, update2: Update): number {
 
 function diffChildren(
   runtime: Runtime,
+  injection: Injection | null,
   oldParent: RenderNode,
   newParent: RenderNode,
   newElements: VElement[],
-  scope: Scope,
-  dirty: boolean,
 ): Mutation[] {
   const oldChildren: (RenderNode | undefined)[] = oldParent.children.slice();
   const newChildren = newParent.children;
   const oldKeys = oldChildren.map((child) => child!.key);
   const newKeys = newElements.map((element) => element.key);
   const newMutations: Mutation[] = [];
+  const level = newParent.level + 1;
 
   let oldHead = 0;
   let newHead = 0;
@@ -411,10 +436,11 @@ function diffChildren(
       while (newHead <= newTail) {
         const newChild = runtime.build(
           newElements[newHead]!,
+          injection,
           newHead,
           newParent,
-          scope,
           newParent.part.splitPart(),
+          level,
         );
         newMutations.push({
           type: MutationType.Insert,
@@ -435,10 +461,9 @@ function diffChildren(
       const newChild = runtime.diff(
         oldChild,
         newElements[newHead]!,
+        injection,
         newHead,
         newParent,
-        scope,
-        dirty,
       );
       newMutations.push({
         type: MutationType.Update,
@@ -454,10 +479,9 @@ function diffChildren(
       const newChild = runtime.diff(
         oldChild,
         newElements[newTail]!,
+        injection,
         newTail,
         newParent,
-        scope,
-        dirty,
       );
       newMutations.push({
         type: MutationType.Update,
@@ -475,18 +499,16 @@ function diffChildren(
       const tailChild = runtime.diff(
         oldChildren[oldTail]!,
         newElements[newHead]!,
+        injection,
         newHead,
         newParent,
-        scope,
-        dirty,
       );
       const headChild = runtime.diff(
         oldChildren[oldHead]!,
         newElements[newTail]!,
+        injection,
         newTail,
         newParent,
-        scope,
-        dirty,
       );
       newMutations.push({
         type: MutationType.UpdateAndMove,
@@ -538,10 +560,9 @@ function diffChildren(
           const newChild = runtime.diff(
             oldChildren[oldIndex]!,
             newElements[newTail]!,
+            injection,
             newTail,
             newParent,
-            scope,
-            dirty,
           );
           newMutations.push({
             type: MutationType.UpdateAndMove,
@@ -555,10 +576,11 @@ function diffChildren(
         } else {
           const newChild = runtime.build(
             newElements[newTail]!,
+            injection,
             newTail,
             newParent,
-            scope,
             newParent.part.splitPart(),
+            level,
           );
           newMutations.push({
             type: MutationType.Insert,

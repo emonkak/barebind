@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   areDependenciesChanged,
+  areInjectionsEqual,
   isObject,
   sequentialEqual,
   shallowEqual,
@@ -30,6 +31,44 @@ describe('areDependenciesChanged()', () => {
   it('returns false for the same reference', () => {
     const deps = [1, 2];
     expect(areDependenciesChanged(deps, deps)).toBe(false);
+  });
+});
+
+describe('areInjectionsEqual()', () => {
+  it('returns true when both injections are null', () => {
+    expect(areInjectionsEqual(null, null)).toBe(true);
+  });
+
+  it('returns false when one injection is null and the other is not', () => {
+    const a = null;
+    const b = { instance: {}, next: null };
+    expect(areInjectionsEqual(a, b)).toBe(false);
+    expect(areInjectionsEqual(b, a)).toBe(false);
+  });
+
+  it('returns true when injection lists are identical', () => {
+    const a = { instance: {}, next: null };
+    expect(areInjectionsEqual(a, a)).toBe(true);
+  });
+
+  it('returns false when an instance differs', () => {
+    const a = { instance: {}, next: null };
+    const b = { instance: {}, next: null };
+    expect(areInjectionsEqual(a, b)).toBe(false);
+  });
+
+  it('returns true when all injections are equal', () => {
+    const instance1 = {};
+    const instance2 = {};
+    const a = {
+      instance: instance1,
+      next: { instance: instance2, next: null },
+    };
+    const b = {
+      instance: instance1,
+      next: { instance: instance2, next: null },
+    };
+    expect(areInjectionsEqual(a, b)).toBe(true);
   });
 });
 
