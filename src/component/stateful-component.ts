@@ -426,7 +426,7 @@ class StatefulComponentRenderer<TProps = any, TReturn = unknown>
 
   render(
     node: RenderNode.ComponentNode<TProps>,
-    scope: Scope.Child,
+    scope: Scope,
     dispatcher: Dispatcher,
   ): RenderResult {
     const oldScope = this._context?._pendingScope;
