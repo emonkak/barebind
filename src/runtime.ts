@@ -102,7 +102,7 @@ export class Runtime implements Dispatcher {
         flags: NodeFlag.NoFlags,
         part,
         level,
-        state: { mutations: [] },
+        state: [],
       };
       for (let i = 0, l = element.children.length; i < l; i++) {
         node.children[i] = this.build(
@@ -158,7 +158,7 @@ export class Runtime implements Dispatcher {
         flags: NodeFlag.NoFlags,
         part,
         level,
-        state: { block },
+        state: block,
       };
       for (let i = 0, l = element.children.length; i < l; i++) {
         node.children[i] = this.build(
@@ -227,7 +227,7 @@ export class Runtime implements Dispatcher {
         level: oldNode.level,
         state: (oldNode as RenderNode.FragmentNode).state,
       };
-      newNode.state.mutations = diffChildren(
+      newNode.state = diffChildren(
         this,
         injection,
         oldNode,

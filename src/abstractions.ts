@@ -48,6 +48,14 @@ export interface ComponentRenderer<TProps> {
   shouldUpdate(oldProps: TProps, newProps: TProps): boolean;
 }
 
+export interface ComponentState<TProps> {
+  renderer: ComponentRenderer<TProps>;
+  txId: number;
+  version: number;
+  pendingLanes: Lanes;
+  connectedNode: RenderNode.ComponentNode<TProps> | null;
+}
+
 export interface Dispatcher {
   readonly renderLanes: Lanes;
   readonly txId: number;
@@ -167,28 +175,12 @@ export namespace RenderNode {
 
   export interface BindNode extends Node<VBind, null> {}
 
-  export interface BlockNode
-    extends Node<VPortal | VTemplate, { block: Block }> {}
+  export interface BlockNode extends Node<VPortal | VTemplate, Block> {}
 
   export interface ComponentNode<TProps = unknown>
-    extends Node<
-      VComponent,
-      {
-        renderer: ComponentRenderer<TProps>;
-        txId: number;
-        version: number;
-        pendingLanes: Lanes;
-        connectedNode: RenderNode.ComponentNode<TProps> | null;
-      }
-    > {}
+    extends Node<VComponent, ComponentState<TProps>> {}
 
-  export interface FragmentNode
-    extends Node<
-      VFragment,
-      {
-        mutations: Mutation[];
-      }
-    > {}
+  export interface FragmentNode extends Node<VFragment, Mutation[]> {}
 }
 
 export interface RenderResult {

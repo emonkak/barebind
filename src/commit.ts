@@ -71,7 +71,7 @@ function applyPatch(
   } else if (typeof newNode.type === 'function') {
     applyPatch(oldNode.children[0]!, newNode.children[0]!, 0, newNode);
   } else {
-    for (const mutation of newNode.state.mutations.splice(0)) {
+    for (const mutation of newNode.state.splice(0)) {
       switch (mutation.type) {
         case MutationType.Insert:
           mountChild(
@@ -114,7 +114,7 @@ function applyPatch(
 
 function getChildHostNode(node: RenderNode): HostNode | null {
   if (typeof node.type === 'object') {
-    return node.state.block.hostNodes[0]!;
+    return node.state.hostNodes[0]!;
   }
   for (const child of node.children) {
     const hostNode = getChildHostNode(child);
@@ -158,7 +158,7 @@ function mountChild(child: RenderNode, afterNode: HostNode | null): void {
     for (const grandchild of child.children) {
       mountChild(grandchild, null);
     }
-    child.part.mountBlock(child.state.block, afterNode);
+    child.part.mountBlock(child.state, afterNode);
   } else {
     for (const grandchild of child.children) {
       mountChild(grandchild, afterNode);
@@ -168,7 +168,7 @@ function mountChild(child: RenderNode, afterNode: HostNode | null): void {
 
 function moveChild(child: RenderNode, afterNode: HostNode | null): void {
   if (typeof child.type === 'object') {
-    child.part.moveBlock(child.state.block, afterNode);
+    child.part.moveBlock(child.state, afterNode);
   } else {
     for (const grandchild of child.children) {
       moveChild(grandchild, afterNode);
@@ -189,7 +189,7 @@ function unmountChild(child: RenderNode, cascade: boolean = false): void {
   if (child.type === Bind) {
     child.part.commitUnmount(child.props.value, cascade);
   } else if (typeof child.type === 'object') {
-    child.part.unmountBlock(child.state.block, cascade);
+    child.part.unmountBlock(child.state, cascade);
     for (const grandchild of child.children) {
       unmountChild(grandchild, true);
     }
