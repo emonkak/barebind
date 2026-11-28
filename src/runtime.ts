@@ -21,7 +21,7 @@ import {
   type VPortal,
   type VTemplate,
 } from './abstractions.js';
-import { areInjectionsEqual } from './compare.js';
+import { coalesceInjection } from './compare.js';
 import {
   getHighestPriorityLane,
   getPriorityFromLanes,
@@ -185,6 +185,7 @@ export class Runtime implements Dispatcher {
     }
 
     if (
+      oldNode.injection === injection &&
       (typeof newElement.type === 'function'
         ? ((oldNode as RenderNode.ComponentNode).state.pendingLanes &
             this._renderLanes) ===
@@ -193,8 +194,7 @@ export class Runtime implements Dispatcher {
             oldNode.props,
             newElement.props,
           )
-        : oldNode.props === newElement.props) &&
-      areInjectionsEqual(oldNode.injection, injection)
+        : oldNode.props === newElement.props)
     ) {
       return oldNode;
     }
@@ -250,13 +250,14 @@ export class Runtime implements Dispatcher {
         state: (oldNode as RenderNode.ComponentNode).state,
       };
       newNode.state.txId = this._txCount;
+      const oldChild = oldNode.children[0]!;
       const result = newNode.state.renderer.render(newNode, this);
       newNode.state.version++;
       newNode.state.pendingLanes &= ~result.finishedLanes;
       newNode.children[0] = this.diff(
-        oldNode.children[0]!,
+        oldChild,
         result.element,
-        result.injection,
+        coalesceInjection(oldChild.injection, result.injection),
         0,
         newNode,
       );

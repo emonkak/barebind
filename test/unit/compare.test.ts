@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   areDependenciesChanged,
   areInjectionsEqual,
+  coalesceInjection,
   isObject,
   sequentialEqual,
   shallowEqual,
@@ -69,6 +70,23 @@ describe('areInjectionsEqual()', () => {
       next: { instance: instance2, next: null },
     };
     expect(areInjectionsEqual(a, b)).toBe(true);
+  });
+});
+
+describe('coalesceInjection()', () => {
+  it('returns the old injection when injections are equal', () => {
+    const instance = {};
+    const a = { instance, next: null };
+    const b = { instance, next: null };
+    expect(coalesceInjection(a, b)).toBe(a);
+    expect(coalesceInjection(b, a)).toBe(b);
+  });
+
+  it('returns the new injection when an instance differs', () => {
+    const a = { instance: {}, next: null };
+    const b = { instance: {}, next: null };
+    expect(coalesceInjection(a, b)).toBe(b);
+    expect(coalesceInjection(b, a)).toBe(a);
   });
 });
 

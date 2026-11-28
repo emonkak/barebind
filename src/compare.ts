@@ -29,6 +29,15 @@ export function areInjectionsEqual(
   return true;
 }
 
+export function coalesceInjection(
+  oldInjection: Injection | null,
+  newInjection: Injection | null,
+): Injection | null {
+  return areInjectionsEqual(oldInjection, newInjection)
+    ? oldInjection
+    : newInjection;
+}
+
 export function isObject<T>(value: T): value is T & object {
   return typeof value === 'object' && value !== null;
 }

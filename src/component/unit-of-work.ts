@@ -7,6 +7,7 @@ import type {
   UnitOfWork,
 } from '../abstractions.js';
 import { isCommitted, isDetached, noop, patch } from '../commit.js';
+import { coalesceInjection } from '../compare.js';
 
 export class UpdateComponent implements UnitOfWork {
   private readonly _node: RenderNode.ComponentNode;
@@ -45,7 +46,7 @@ export class UpdateComponent implements UnitOfWork {
     const newChild = dispatcher.diff(
       oldChild,
       result.element,
-      result.injection,
+      coalesceInjection(oldChild.injection, result.injection),
       0,
       targetNode,
     );
