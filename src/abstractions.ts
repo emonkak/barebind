@@ -55,16 +55,15 @@ export interface Dispatcher {
     element: VElement,
     injection: Injection | null,
     index: number,
-    parent: RenderRoot | RenderNode | null,
+    parent: RenderRoot | RenderNode,
     part: Part,
-    level: number,
   ): RenderNode;
   diff(
     oldNode: RenderNode,
     newElement: VElement,
     injection: Injection | null,
     index: number,
-    parent: RenderRoot | RenderNode | null,
+    parent: RenderRoot | RenderNode,
   ): RenderNode;
   nextIdentifier(): string;
   nextTransition(): number;
@@ -200,9 +199,9 @@ export interface RenderResult {
 
 export interface RenderRoot {
   type: object;
-  level: number;
   parent: null;
   children: RenderNode[];
+  level: number;
 }
 
 export type Scope = RenderRoot | RenderNode.ComponentNode;

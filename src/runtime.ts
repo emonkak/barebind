@@ -12,6 +12,7 @@ import {
   NodeFlag,
   type Part,
   type RenderNode,
+  type RenderRoot,
   type UnitOfWork,
   type Update,
   type UpdateHandle,
@@ -71,10 +72,10 @@ export class Runtime implements Dispatcher {
     element: VElement,
     injection: Injection | null,
     index: number,
-    parent: RenderNode | null,
+    parent: RenderRoot | RenderNode,
     part: Part,
-    level: number,
   ): RenderNode {
+    const level = parent.level + 1;
     if (element.type === Bind) {
       return {
         type: element.type,
@@ -110,7 +111,6 @@ export class Runtime implements Dispatcher {
           i,
           node,
           part.splitPart(),
-          level + 1,
         );
       }
       return node;
@@ -141,7 +141,6 @@ export class Runtime implements Dispatcher {
         0,
         node,
         part,
-        level + 1,
       );
       return node;
     } else {
@@ -168,7 +167,6 @@ export class Runtime implements Dispatcher {
           i,
           node,
           block.parts[i]!,
-          level + 1,
         );
       }
       return node;
@@ -180,17 +178,10 @@ export class Runtime implements Dispatcher {
     newElement: VElement,
     injection: Injection | null,
     index: number,
-    parent: RenderNode | null,
+    parent: RenderRoot | RenderNode,
   ): RenderNode {
     if (oldNode.type !== newElement.type || oldNode.key !== newElement.key) {
-      return this.build(
-        newElement,
-        injection,
-        index,
-        parent,
-        oldNode.part,
-        oldNode.level,
-      );
+      return this.build(newElement, injection, index, parent, oldNode.part);
     }
 
     if (
@@ -409,7 +400,6 @@ function diffChildren(
   const oldKeys = oldChildren.map((child) => child!.key);
   const newKeys = newElements.map((element) => element.key);
   const newMutations: Mutation[] = [];
-  const level = newParent.level + 1;
 
   let oldHead = 0;
   let newHead = 0;
@@ -440,7 +430,6 @@ function diffChildren(
           newHead,
           newParent,
           newParent.part.splitPart(),
-          level,
         );
         newMutations.push({
           type: MutationType.Insert,
@@ -580,7 +569,6 @@ function diffChildren(
             newTail,
             newParent,
             newParent.part.splitPart(),
-            level,
           );
           newMutations.push({
             type: MutationType.Insert,

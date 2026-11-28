@@ -15,9 +15,9 @@ export class DOMRoot {
   private readonly _container: HostContainer;
   private readonly _root: RenderRoot = {
     type: this,
-    level: 0,
     parent: null,
     children: [],
+    level: 0,
   };
   private _version: number = 0;
 
@@ -56,7 +56,6 @@ export class DOMRoot {
               0,
               this._root,
               new ContainerPart(this._container),
-              1,
             );
             return () => {
               if (this._version === version) {
