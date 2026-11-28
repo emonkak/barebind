@@ -117,14 +117,14 @@ export class Runtime implements Dispatcher {
         children: new Array(1),
         part,
         state: {
-          renderer: element.type.createRenderer(this),
+          renderer: element.type.createRenderer(),
           txId: this._txCount,
           version: 0,
           pendingLanes: Lane.NoLanes,
         },
         flags: NodeFlag.NoFlags,
       };
-      const result = node.state.renderer.render(node, scope, this._renderLanes);
+      const result = node.state.renderer.render(node, scope, this);
       node.children[0] = this.build(
         result.element,
         0,
@@ -234,11 +234,7 @@ export class Runtime implements Dispatcher {
         flags: NodeFlag.NoFlags,
       };
       newNode.state.txId = this._txCount;
-      const result = newNode.state.renderer.render(
-        newNode,
-        scope,
-        this._renderLanes,
-      );
+      const result = newNode.state.renderer.render(newNode, scope, this);
       newNode.state.version++;
       newNode.state.pendingLanes &= ~result.consumedLanes;
       newNode.children[0] = this.diff(

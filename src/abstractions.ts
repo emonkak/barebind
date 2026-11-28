@@ -35,7 +35,7 @@ export type CommitHandler = (commit: Commit) => Promise<void> | void;
 
 export interface Component<TProps> {
   (props: TProps): VComponent<TProps>;
-  createRenderer(dispatcher: Dispatcher): ComponentRenderer<TProps>;
+  createRenderer(): ComponentRenderer<TProps>;
 }
 
 export interface ComponentRenderer<TProps> {
@@ -44,7 +44,7 @@ export interface ComponentRenderer<TProps> {
   render(
     node: RenderNode.ComponentNode<TProps>,
     scope: Scope,
-    renderLanes: Lanes,
+    dispatcher: Dispatcher,
   ): RenderResult;
   shouldRender(oldProps: TProps, newProps: TProps): boolean;
 }

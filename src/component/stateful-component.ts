@@ -130,6 +130,8 @@ export class RenderContext {
   /** @internal */
   _currentScope: Scope.Child | null = null;
   /** @internal */
+  _dispatcher: Dispatcher;
+  /** @internal */
   _renderLanes: Lanes;
   /** @internal */
   _hooks: Hook[] = [];
@@ -139,19 +141,17 @@ export class RenderContext {
   constructor(
     node: RenderNode.ComponentNode,
     scope: Scope.Child,
-    renderLanes: Lanes,
+    dispatcher: Dispatcher,
   ) {
     this._pendingNode = node;
     this._pendingScope = scope;
-    this._renderLanes = renderLanes;
+    this._dispatcher = dispatcher;
+    this._renderLanes = dispatcher.renderLanes;
   }
 
   forceUpdate(options?: UpdateOptions): UpdateHandle {
-    const dispatcher = (
-      this._pendingNode.state.renderer as StatefulComponentRenderer
-    )._dispatcher;
     const unitOfWork = new UpdateStatefulComponent(this);
-    const handle = dispatcher.schedule(unitOfWork, options);
+    const handle = this._dispatcher.schedule(unitOfWork, options);
     this._renderLanes &= ~handle.lanes;
     this._pendingNode.state.pendingLanes |= handle.lanes;
     return handle;
@@ -184,10 +184,7 @@ export class RenderContext {
   }
 
   startTransition<T>(callback: (transition: number) => T): T {
-    const dispatcher = (
-      this._pendingNode.state.renderer as StatefulComponentRenderer
-    )._dispatcher;
-    return callback(dispatcher.nextTransition());
+    return callback(this._dispatcher.nextTransition());
   }
 
   use<TReturn>(usable: Usable<TReturn>): TReturn {
@@ -230,12 +227,9 @@ export class RenderContext {
     if (currentHook !== undefined) {
       ensureHookType(HookType.ID, currentHook);
     } else {
-      const dispatcher = (
-        this._pendingNode.state.renderer as StatefulComponentRenderer
-      )._dispatcher;
       currentHook = {
         type: HookType.ID,
-        id: dispatcher.nextIdentifier(),
+        id: this._dispatcher.nextIdentifier(),
       };
       this._hooks.push(currentHook);
     }
@@ -391,10 +385,8 @@ export function createComponent<TProps = {}, TReturn = unknown>(
     return new VNode(Component, props, []);
   }
 
-  Component.createRenderer = (
-    dispatcher: Dispatcher,
-  ): ComponentRenderer<TProps> =>
-    new StatefulComponentRenderer(dispatcher, componentFn, arePropsEqual);
+  Component.createRenderer = (): ComponentRenderer<TProps> =>
+    new StatefulComponentRenderer(componentFn, arePropsEqual);
 
   DEBUG: {
     Object.defineProperty(Component, 'name', {
@@ -409,7 +401,6 @@ class StatefulComponentRenderer<TProps = any, TReturn = unknown>
   implements ComponentRenderer<TProps>
 {
   /** @internal */
-  readonly _dispatcher: Dispatcher;
   private readonly _componentFn: StatefulComponentFunction<TProps, TReturn>;
   private readonly _arePropsEqual: (
     oldProps: TProps,
@@ -418,11 +409,9 @@ class StatefulComponentRenderer<TProps = any, TReturn = unknown>
   private _context: RenderContext | null = null;
 
   constructor(
-    dispatcher: Dispatcher,
     componentFn: StatefulComponentFunction<TProps, TReturn>,
     arePropsEqual: (oldProps: TProps, newProps: TProps) => boolean,
   ) {
-    this._dispatcher = dispatcher;
     this._componentFn = componentFn;
     this._arePropsEqual = arePropsEqual;
   }
@@ -437,24 +426,21 @@ class StatefulComponentRenderer<TProps = any, TReturn = unknown>
 
   render(
     node: RenderNode.ComponentNode<TProps>,
-    scope: Scope,
-    renderLanes: Lanes,
+    scope: Scope.Child,
+    dispatcher: Dispatcher,
   ): RenderResult {
     const oldScope = this._context?._pendingScope;
     const newScope = enterScope(scope, node.type);
     if (this._context !== null) {
-      this._context._pendingNode = node;
-      this._context._pendingScope = newScope;
-      this._context._renderLanes = renderLanes;
-      this._context._hookIndex = 0;
+      resetContext(this._context, node, newScope, dispatcher);
     } else {
-      this._context = new RenderContext(node, newScope, renderLanes);
+      this._context = new RenderContext(node, newScope, dispatcher);
     }
     try {
       const element = wrap(this._componentFn.call(this._context, node.props));
       const dirty =
         oldScope === undefined || areScopesDirty(oldScope, newScope);
-      finalizeHooks(this._context);
+      finalizeContext(this._context);
       return {
         element,
         scope: Object.freeze(newScope),
@@ -522,7 +508,7 @@ class UpdateStatefulComponent implements UnitOfWork {
     const result = targetNode.state.renderer.render(
       targetNode,
       targetScope.parent,
-      dispatcher.renderLanes,
+      dispatcher,
     );
     const version = ++targetNode.state.version;
     targetNode.state.pendingLanes &= ~result.consumedLanes;
@@ -575,7 +561,7 @@ function ensureHookType<TExpectedType extends Hook['type']>(
   }
 }
 
-function finalizeHooks(context: RenderContext): void {
+function finalizeContext(context: RenderContext): void {
   let currentHook = context._hooks[context._hookIndex++];
 
   if (currentHook !== undefined) {
@@ -602,4 +588,17 @@ function releaseContext(context: RenderContext): void {
   }
   context._currentNode = null;
   context._currentScope = null;
+}
+
+function resetContext(
+  context: RenderContext,
+  node: RenderNode.ComponentNode,
+  scope: Scope.Child,
+  dispatcher: Dispatcher,
+): void {
+  context._pendingNode = node;
+  context._pendingScope = scope;
+  context._dispatcher = dispatcher;
+  context._renderLanes = dispatcher.renderLanes;
+  context._hookIndex = 0;
 }
