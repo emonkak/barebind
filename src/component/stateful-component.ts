@@ -13,10 +13,9 @@ import {
   VNode,
 } from '../abstractions.js';
 import { areDependenciesChanged, is } from '../compare.js';
-import { RenderError } from '../error.js';
+import { UpdateComponent } from '../component.js';
 import { Lane } from '../lane.js';
 import { Ref, wrap } from '../vnode.js';
-import { UpdateComponent } from './unit-of-work.js';
 
 const enum HookType {
   FINALIZER = 0,
@@ -24,10 +23,6 @@ const enum HookType {
   ID = 2,
   MEMO = 3,
   REDUCER = 4,
-}
-
-export interface ComponentOptions<TProps> {
-  arePropsEqual?: (oldProps: TProps, newProps: TProps) => boolean;
 }
 
 export interface DispatchOptions<TState> extends UpdateOptions {
@@ -53,6 +48,10 @@ export type StatefulComponentFunction<TProps, TReturn> = (
   this: RenderContext,
   props: TProps,
 ) => TReturn;
+
+export interface StatefulComponentOptions<TProps> {
+  arePropsEqual?: (oldProps: TProps, newProps: TProps) => boolean;
+}
 
 interface Action<TState, TAction> {
   payload: TAction;
@@ -365,27 +364,27 @@ export class RenderContext {
   }
 }
 
-export function createComponent<TProps = {}, TReturn = unknown>(
+export function createComponent<TProps extends object = {}, TReturn = unknown>(
   componentFn: StatefulComponentFunction<TProps, TReturn>,
-  { arePropsEqual = is }: ComponentOptions<TProps> = {},
+  { arePropsEqual = is }: StatefulComponentOptions<TProps> = {},
 ): Component<TProps> {
-  function Component(props: TProps): VComponent<TProps> {
-    return new VNode(Component, props, []);
+  function StatefulComponent(props: TProps): VComponent<TProps> {
+    return new VNode(StatefulComponent, props, []);
   }
 
-  Component.createRenderer = (): ComponentRenderer<TProps> =>
+  StatefulComponent.createRenderer = () =>
     new StatefulComponentRenderer(componentFn, arePropsEqual);
 
   DEBUG: {
-    Object.defineProperty(Component, 'name', {
+    Object.defineProperty(StatefulComponent, 'name', {
       value: componentFn.name,
     });
   }
 
-  return Component;
+  return StatefulComponent;
 }
 
-class StatefulComponentRenderer<TProps = any, TReturn = unknown>
+class StatefulComponentRenderer<TProps, TReturn>
   implements ComponentRenderer<TProps>
 {
   private readonly _componentFn: StatefulComponentFunction<TProps, TReturn>;
@@ -420,19 +419,13 @@ class StatefulComponentRenderer<TProps = any, TReturn = unknown>
     } else {
       this._context = new RenderContext(node, dispatcher);
     }
-    try {
-      const element = wrap(this._componentFn.call(this._context, node.props));
-      finalizeContext(this._context);
-      return {
-        element,
-        injection: this._context._injection,
-        finishedLanes: this._context._renderLanes,
-      };
-    } catch (cause) {
-      throw RenderError.withScope(node, 'An error occurred during rendering.', {
-        cause,
-      });
-    }
+    const element = wrap(this._componentFn.call(this._context, node.props));
+    finalizeContext(this._context);
+    return {
+      element,
+      injection: this._context._injection,
+      finishedLanes: this._context._renderLanes,
+    };
   }
 
   shouldUpdate(oldProps: TProps, newProps: TProps): boolean {

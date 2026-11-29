@@ -22,6 +22,7 @@ import {
   type VTemplate,
 } from './abstractions.js';
 import { coalesceInjection } from './compare.js';
+import { renderComponent } from './component.js';
 import {
   getHighestPriorityLane,
   getPriorityFromLanes,
@@ -132,13 +133,13 @@ export class Runtime implements Dispatcher {
         level,
         state: {
           renderer: element.type.createRenderer(),
-          txId: this._txCount,
+          txId: 0,
           version: 0,
           pendingLanes: Lane.NoLanes,
           connectedNode: null,
         },
       };
-      const result = node.state.renderer.render(node, this);
+      const result = renderComponent(node, this);
       node.children[0] = this.build(
         result.element,
         result.injection,
@@ -277,11 +278,8 @@ export class Runtime implements Dispatcher {
         level: oldNode.level,
         state: (oldNode as RenderNode.ComponentNode).state,
       };
-      newNode.state.txId = this._txCount;
       const oldChild = oldNode.children[0]!;
-      const result = newNode.state.renderer.render(newNode, this);
-      newNode.state.version++;
-      newNode.state.pendingLanes &= ~result.finishedLanes;
+      const result = renderComponent(newNode, this);
       newNode.children[0] = this.diff(
         oldChild,
         result.element,
