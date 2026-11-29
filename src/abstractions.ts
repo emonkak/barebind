@@ -95,9 +95,9 @@ export type HostContainer = DocumentFragment | Element;
 
 export type HostNode = unknown;
 
-export interface Injectable<TInstance, TDefault> {
-  new (...args: never[]): TInstance;
-  getDefault?(): TDefault;
+export interface Injectable<TInstance, TFallback> {
+  new (...args: any[]): TInstance;
+  getFallback?(): TFallback;
 }
 
 export interface Injection {

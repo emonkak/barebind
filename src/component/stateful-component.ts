@@ -145,9 +145,9 @@ export class RenderContext {
     return handle;
   }
 
-  inject<TInstance, TDefault = never>(
-    injectable: Injectable<TInstance, TDefault>,
-  ): TInstance | TDefault {
+  inject<TInstance, TFallback = never>(
+    injectable: Injectable<TInstance, TFallback>,
+  ): TInstance | TFallback {
     let injection: Injection | null = this._node.injection;
     while (injection !== null) {
       const instance = injection.instance;
@@ -156,8 +156,8 @@ export class RenderContext {
       }
       injection = injection.next;
     }
-    if (injectable.getDefault !== undefined) {
-      return injectable.getDefault();
+    if (injectable.getFallback !== undefined) {
+      return injectable.getFallback();
     }
     throw new ReferenceError(
       `${injectable.name} could not be resolved in the current component hierarchy.`,

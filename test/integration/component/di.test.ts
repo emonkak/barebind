@@ -33,9 +33,9 @@ describe('Dependency injection', () => {
     }
   }
 
-  class ContextWithDefault {
-    static getDefault(): ContextWithDefault {
-      return new ContextWithDefault('default');
+  class ContextWithFallback {
+    static getFallback(): ContextWithFallback {
+      return new ContextWithFallback('fallback');
     }
     value: unknown;
     constructor(value: unknown) {
@@ -78,12 +78,12 @@ describe('Dependency injection', () => {
   it('injects multiple instances', async () => {
     const Child = createComponent(function Child() {
       const context1 = this.inject(Context);
-      const context2 = this.inject(ContextWithDefault);
+      const context2 = this.inject(ContextWithFallback);
       return html`<div>${context1.value} ${context2.value}</div>`;
     });
     const App = createComponent(function App() {
       this.provide(new Context('foo'));
-      this.provide(new ContextWithDefault('bar'));
+      this.provide(new ContextWithFallback('bar'));
       return Child({});
     });
 
@@ -106,14 +106,14 @@ describe('Dependency injection', () => {
     expect(container.innerHTML).toBe('<div>second</div>');
   });
 
-  it('injects the default instance from getDefault()', async () => {
+  it('injects the fallback instance from getFallback()', async () => {
     const App = createComponent(function App() {
-      const context = this.inject(ContextWithDefault);
+      const context = this.inject(ContextWithFallback);
       return html`<div>${context.value}</div>`;
     });
 
     await root.render(App({})).finished;
-    expect(container.innerHTML).toBe('<div>default</div>');
+    expect(container.innerHTML).toBe('<div>fallback</div>');
   });
 
   it('injects the instance after rendering', async () => {
