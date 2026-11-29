@@ -74,6 +74,7 @@ export class Runtime implements Dispatcher {
     index: number,
     parent: RenderRoot | RenderNode,
     part: Part,
+    alternate: RenderNode | null = null,
   ): RenderNode {
     const level = parent.level + 1;
     if (element.type === Bind) {
@@ -84,6 +85,7 @@ export class Runtime implements Dispatcher {
         injection,
         index,
         parent,
+        alternate,
         children: [],
         flags: RenderNodeFlag.NoFlags,
         part,
@@ -98,6 +100,7 @@ export class Runtime implements Dispatcher {
         injection,
         index,
         parent,
+        alternate,
         children: new Array(element.children.length),
         flags: RenderNodeFlag.NoFlags,
         part,
@@ -122,6 +125,7 @@ export class Runtime implements Dispatcher {
         injection,
         index,
         parent,
+        alternate,
         children: new Array(1),
         flags: RenderNodeFlag.NoFlags,
         part,
@@ -154,6 +158,7 @@ export class Runtime implements Dispatcher {
         injection,
         index,
         parent,
+        alternate,
         children: new Array(element.children.length),
         flags: RenderNodeFlag.NoFlags,
         part,
@@ -179,12 +184,30 @@ export class Runtime implements Dispatcher {
     injection: Injection | null,
     index: number,
     parent: RenderRoot | RenderNode,
+    alternate: RenderNode = oldNode,
   ): RenderNode {
     if (oldNode.type !== newElement.type || oldNode.key !== newElement.key) {
-      return this.build(newElement, injection, index, parent, oldNode.part);
+      return oldNode.alternate !== null
+        ? this.diff(
+            oldNode.alternate,
+            newElement,
+            injection,
+            index,
+            parent,
+            alternate,
+          )
+        : this.build(
+            newElement,
+            injection,
+            index,
+            parent,
+            oldNode.part,
+            alternate,
+          );
     }
 
     if (
+      oldNode.flags & RenderNodeFlag.Committed &&
       oldNode.injection === injection &&
       (typeof newElement.type === 'function'
         ? ((oldNode as RenderNode.ComponentNode).state.pendingLanes &
@@ -207,6 +230,7 @@ export class Runtime implements Dispatcher {
         injection,
         index,
         parent,
+        alternate,
         children: [],
         flags: RenderNodeFlag.NoFlags,
         part: oldNode.part,
@@ -221,6 +245,7 @@ export class Runtime implements Dispatcher {
         injection,
         index,
         parent,
+        alternate,
         children: new Array(newElement.children.length),
         flags: RenderNodeFlag.NoFlags,
         part: oldNode.part,
@@ -243,6 +268,7 @@ export class Runtime implements Dispatcher {
         injection,
         index,
         parent,
+        alternate,
         children: new Array(1),
         flags: RenderNodeFlag.NoFlags,
         part: oldNode.part,
@@ -270,6 +296,7 @@ export class Runtime implements Dispatcher {
         injection,
         index,
         parent,
+        alternate,
         children: new Array(newElement.children.length),
         flags: RenderNodeFlag.NoFlags,
         part: oldNode.part,

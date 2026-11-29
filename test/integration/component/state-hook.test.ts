@@ -536,4 +536,34 @@ describe('State hook', () => {
 
     expect(button.innerHTML).toBe('0');
   });
+
+  it('preserves child state when a conditional child is re-added', async () => {
+    const Counter = createComponent(function Counter() {
+      const [count, setCount] = this.useState(0);
+      const increment = () => {
+        setCount((count) => count + 1);
+      };
+      return html`
+        <button @click=${increment}>${count}</button>
+      `;
+    });
+    const App = createComponent(function App({ shown }: { shown: boolean }) {
+      return shown ? Counter({}) : null;
+    });
+
+    await root.render(App({ shown: true })).finished;
+    const button = container.querySelector('button')!;
+    expect(container.innerHTML).toBe('<button>0</button>');
+
+    button.click();
+    await step(runtime);
+    expect(container.innerHTML).toBe('<button>1</button>');
+
+    await root.render(App({ shown: false })).finished;
+    expect(container.innerHTML).toBe('');
+
+    await root.render(App({ shown: true })).finished;
+    expect(container.innerHTML).toBe('<button>1</button>');
+    expect(container.querySelector('button')).toBe(button);
+  });
 });

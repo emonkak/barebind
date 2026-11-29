@@ -169,4 +169,26 @@ describe('Effect hook', () => {
     await step(runtime);
     expect(logs).toStrictEqual(['setup 0', 'cleanup 0', 'setup 1']);
   });
+
+  it('re-runs the effect when a conditionally rendered child is re-added', async () => {
+    const logs: string[] = [];
+    const Child = createComponent(function Child() {
+      this.useEffect(() => {
+        logs.push('setup');
+      }, []);
+      return null;
+    });
+    const App = createComponent(function App({ shown }: { shown: boolean }) {
+      return shown ? Child({}) : null;
+    });
+
+    await root.render(App({ shown: true })).finished;
+    expect(logs).toStrictEqual(['setup']);
+
+    await root.render(App({ shown: false })).finished;
+    expect(logs).toStrictEqual(['setup']);
+
+    await root.render(App({ shown: true })).finished;
+    expect(logs).toStrictEqual(['setup', 'setup']);
+  });
 });

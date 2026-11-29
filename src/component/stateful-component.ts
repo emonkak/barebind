@@ -482,9 +482,10 @@ function getInitialState<TState>(initialState: InitialState<TState>): TState {
 
 function releaseContext(context: RenderContext): void {
   for (const hook of context._hooks) {
-    if (hook.type === HookType.EFFECT && hook.cleanup !== undefined) {
-      hook.cleanup();
+    if (hook.type === HookType.EFFECT) {
+      hook.cleanup?.();
       hook.cleanup = undefined;
+      hook.dirty = true;
     }
   }
 }

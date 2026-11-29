@@ -46,6 +46,77 @@ describe('Component', () => {
     expect(container.innerHTML).toBe('<div>2</div>');
   });
 
+  it('retains the DOM node when a conditional child is re-added', async () => {
+    const App = createComponent(function App({ shown }: { shown: boolean }) {
+      return shown ? html`<input>` : null;
+    });
+
+    await root.render(App({ shown: true })).finished;
+    const input = container.querySelector('input')!;
+    expect(container.innerHTML).toBe('<input>');
+
+    await root.render(App({ shown: false })).finished;
+    expect(container.innerHTML).toBe('');
+
+    await root.render(App({ shown: true })).finished;
+    expect(container.innerHTML).toBe('<input>');
+    expect(container.querySelector('input')).toBe(input);
+  });
+
+  it('re-renders a re-added component even when arePropsEqual() returns true', async () => {
+    let renderCount = 0;
+    const Once = createComponent(
+      function Once() {
+        renderCount++;
+        return null;
+      },
+      { arePropsEqual: () => true },
+    );
+    const App = createComponent(function App({ shown }: { shown: boolean }) {
+      return shown ? Once({}) : null;
+    });
+
+    await root.render(App({ shown: true })).finished;
+    expect(renderCount).toBe(1);
+
+    await root.render(App({ shown: false })).finished;
+    expect(renderCount).toBe(1);
+
+    await root.render(App({ shown: true })).finished;
+    expect(renderCount).toBe(2);
+  });
+
+  it('retains only the immediately previous state when switching templates', async () => {
+    const App = createComponent(function App({
+      state,
+    }: {
+      state: 'pending' | 'fulfilled' | 'rejected';
+    }) {
+      switch (state) {
+        case 'pending':
+          return html`<div>pending</div>`;
+        case 'fulfilled':
+          return html`<div>fulfilled</div>`;
+        case 'rejected':
+          return html`<div>rejected</div>`;
+      }
+    });
+
+    await root.render(App({ state: 'pending' })).finished;
+    const div = container.querySelector('div')!;
+    expect(container.innerHTML).toBe('<div>pending</div>');
+
+    await root.render(App({ state: 'fulfilled' })).finished;
+    expect(container.innerHTML).toBe('<div>fulfilled</div>');
+
+    await root.render(App({ state: 'rejected' })).finished;
+    expect(container.innerHTML).toBe('<div>rejected</div>');
+
+    await root.render(App({ state: 'pending' })).finished;
+    expect(container.innerHTML).toBe('<div>pending</div>');
+    expect(container.querySelector('div')).not.toBe(div);
+  });
+
   it('skips re-render when arePropsEqual() returns true', async () => {
     let renderCount = 0;
     const App = createComponent(

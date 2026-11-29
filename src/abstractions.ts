@@ -166,6 +166,7 @@ export namespace RenderNode {
     injection: Injection | null;
     index: number;
     parent: RenderRoot | RenderNode | null;
+    alternate: RenderNode | null;
     children: RenderNode[];
     flags: number;
     part: Part;
