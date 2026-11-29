@@ -46,9 +46,9 @@ describe('Component', () => {
     expect(container.innerHTML).toBe('<div>2</div>');
   });
 
-  it('retains the DOM node when a conditional child is re-added', async () => {
+  it('retains the DOM node when a retained child is re-added', async () => {
     const App = createComponent(function App({ shown }: { shown: boolean }) {
-      return shown ? html`<input>` : null;
+      return shown ? html`<input>`.retain() : null;
     });
 
     await root.render(App({ shown: true })).finished;
@@ -63,7 +63,7 @@ describe('Component', () => {
     expect(container.querySelector('input')).toBe(input);
   });
 
-  it('re-renders a re-added component even when arePropsEqual() returns true', async () => {
+  it('re-renders a retained component even when arePropsEqual() returns true', async () => {
     let renderCount = 0;
     const Once = createComponent(
       function Once() {
@@ -73,7 +73,7 @@ describe('Component', () => {
       { arePropsEqual: () => true },
     );
     const App = createComponent(function App({ shown }: { shown: boolean }) {
-      return shown ? Once({}) : null;
+      return shown ? Once({}).retain() : null;
     });
 
     await root.render(App({ shown: true })).finished;
@@ -86,7 +86,7 @@ describe('Component', () => {
     expect(renderCount).toBe(2);
   });
 
-  it('retains only the immediately previous state when switching templates', async () => {
+  it('retains only the immediately previous state when switching retained templates', async () => {
     const App = createComponent(function App({
       state,
     }: {
@@ -94,11 +94,11 @@ describe('Component', () => {
     }) {
       switch (state) {
         case 'pending':
-          return html`<div>pending</div>`;
+          return html`<div>pending</div>`.retain();
         case 'fulfilled':
-          return html`<div>fulfilled</div>`;
+          return html`<div>fulfilled</div>`.retain();
         case 'rejected':
-          return html`<div>rejected</div>`;
+          return html`<div>rejected</div>`.retain();
       }
     });
 

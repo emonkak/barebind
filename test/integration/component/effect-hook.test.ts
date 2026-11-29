@@ -170,7 +170,7 @@ describe('Effect hook', () => {
     expect(logs).toStrictEqual(['setup 0', 'cleanup 0', 'setup 1']);
   });
 
-  it('re-runs the effect when a conditionally rendered child is re-added', async () => {
+  it('re-runs the effect when a conditionally retained child is re-added', async () => {
     const logs: string[] = [];
     const Child = createComponent(function Child() {
       this.useEffect(() => {
@@ -179,7 +179,7 @@ describe('Effect hook', () => {
       return null;
     });
     const App = createComponent(function App({ shown }: { shown: boolean }) {
-      return shown ? Child({}) : null;
+      return shown ? Child({}).retain() : null;
     });
 
     await root.render(App({ shown: true })).finished;

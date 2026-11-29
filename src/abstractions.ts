@@ -10,9 +10,10 @@ export const enum MutationType {
 }
 
 export const enum RenderNodeFlag {
-  NoFlags /*   */ = 0b00,
-  Committed /* */ = 0b01,
-  Detached /*  */ = 0b10,
+  NoFlags /*   */ = 0b000,
+  Committed /* */ = 0b001,
+  Detached /*  */ = 0b010,
+  Retained /*  */ = 0b100,
 }
 
 export interface Bindable {
@@ -163,12 +164,12 @@ export namespace RenderNode {
     type: TElement['type'];
     props: TElement['props'];
     key: TElement['key'];
+    flags: number;
     injection: Injection | null;
     index: number;
     parent: RenderRoot | RenderNode | null;
     alternate: RenderNode | null;
     children: RenderNode[];
-    flags: number;
     part: Part;
     level: number;
     state: TState;
@@ -250,18 +251,36 @@ export class VNode<TType, TProps, const TChildren extends VElement[]> {
   readonly props: TProps;
   readonly children: TChildren;
   readonly key: unknown;
+  readonly flags: number;
 
-  constructor(type: TType, props: TProps, children: TChildren, key?: unknown) {
+  constructor(
+    type: TType,
+    props: TProps,
+    children: TChildren,
+    key?: unknown,
+    flags = RenderNodeFlag.NoFlags,
+  ) {
     this.type = type;
     this.props = props;
     this.children = children;
     this.key = key;
+    this.flags = flags;
     DEBUG: {
       Object.freeze(this);
     }
   }
 
+  retain(): VNode<TType, TProps, TChildren> {
+    return new VNode(
+      this.type,
+      this.props,
+      this.children,
+      this.key,
+      this.flags | RenderNodeFlag.Retained,
+    );
+  }
+
   withKey(key: unknown): VNode<TType, TProps, TChildren> {
-    return new VNode(this.type, this.props, this.children, key);
+    return new VNode(this.type, this.props, this.children, key, this.flags);
   }
 }

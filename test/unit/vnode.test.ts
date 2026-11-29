@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { Bind, Fragment } from '@/abstractions.js';
+import { Bind, Fragment, RenderNodeFlag } from '@/abstractions.js';
 import { html, math, Partial, svg, text } from '@/vnode.js';
 
 describe('html()', () => {
@@ -224,5 +224,37 @@ describe('Partial.toString()', () => {
   it('joins strings with no values', () => {
     const p = Partial.parse`just text`;
     expect(p.toString()).toBe('just text');
+  });
+});
+
+describe('VNode', () => {
+  describe('retain()', () => {
+    it('marks a copy as retained without changing the original', () => {
+      const node = html`<div>${'x'}</div>`;
+      const retained = node.retain();
+
+      expect(retained).not.toBe(node);
+      expect(retained.type).toStrictEqual(node.type);
+      expect(retained.props).toBe(node.props);
+      expect(retained.children).toBe(node.children);
+      expect(retained.key).toBe(node.key);
+      expect(retained.flags).toBe(RenderNodeFlag.Retained);
+      expect(node.flags).toBe(RenderNodeFlag.NoFlags);
+    });
+  });
+
+  describe('withKey()', () => {
+    it('changes only the key and preserves flags', () => {
+      const node = html`<div>${'x'}</div>`.retain();
+      const keyed = node.withKey('k');
+
+      expect(keyed).not.toBe(node);
+      expect(keyed.key).toBe('k');
+      expect(keyed.type).toBe(node.type);
+      expect(keyed.props).toBe(node.props);
+      expect(keyed.children).toBe(node.children);
+      expect(keyed.flags).toBe(RenderNodeFlag.Retained);
+      expect(node.key).toBe(undefined);
+    });
   });
 });

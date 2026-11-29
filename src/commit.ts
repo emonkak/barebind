@@ -202,7 +202,7 @@ function unmountChild(child: RenderNode, cascade: boolean = false): void {
       unmountChild(grandchild, cascade);
     }
   }
+  child.flags |= RenderNodeFlag.Detached;
   child.parent = null;
   child.alternate = null;
-  child.flags |= RenderNodeFlag.Detached;
 }

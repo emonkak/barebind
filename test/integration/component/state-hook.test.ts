@@ -537,7 +537,7 @@ describe('State hook', () => {
     expect(button.innerHTML).toBe('0');
   });
 
-  it('preserves child state when a conditional child is re-added', async () => {
+  it('preserves child state when a retained child is re-added', async () => {
     const Counter = createComponent(function Counter() {
       const [count, setCount] = this.useState(0);
       const increment = () => {
@@ -548,7 +548,7 @@ describe('State hook', () => {
       `;
     });
     const App = createComponent(function App({ shown }: { shown: boolean }) {
-      return shown ? Counter({}) : null;
+      return shown ? Counter({}).retain() : null;
     });
 
     await root.render(App({ shown: true })).finished;
