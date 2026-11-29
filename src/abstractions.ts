@@ -62,7 +62,7 @@ export interface Dispatcher {
   readonly txId: number;
   build(
     element: VElement,
-    injection: Injection | null,
+    provider: Provider | null,
     index: number,
     parent: RenderRoot | RenderNode,
     part: Part,
@@ -70,7 +70,7 @@ export interface Dispatcher {
   diff(
     oldNode: RenderNode,
     newElement: VElement,
-    injection: Injection | null,
+    provider: Provider | null,
     index: number,
     parent: RenderRoot | RenderNode,
   ): RenderNode;
@@ -94,16 +94,6 @@ export interface HostAdapter {
 export type HostContainer = DocumentFragment | Element;
 
 export type HostNode = unknown;
-
-export interface Injectable<TInstance, TFallback> {
-  new (...args: any[]): TInstance;
-  getFallback?(): TFallback;
-}
-
-export interface Injection {
-  instance: object;
-  next: Injection | null;
-}
 
 export type Lanes = number;
 
@@ -149,6 +139,11 @@ export interface Part {
   commitUnmount(value: unknown, cascade: boolean): void;
 }
 
+export interface Provider {
+  instance: object;
+  next: Provider | null;
+}
+
 export type RenderNode =
   | RenderNode.BindNode
   | RenderNode.BlockNode
@@ -165,7 +160,7 @@ export namespace RenderNode {
     props: TElement['props'];
     key: TElement['key'];
     flags: number;
-    injection: Injection | null;
+    provider: Provider | null;
     index: number;
     parent: RenderRoot | RenderNode | null;
     alternate: RenderNode | null;
@@ -187,7 +182,7 @@ export namespace RenderNode {
 
 export interface RenderResult {
   element: VElement;
-  injection: Injection | null;
+  provider: Provider | null;
   finishedLanes: Lanes;
 }
 

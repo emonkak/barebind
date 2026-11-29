@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
   areDependenciesChanged,
-  areInjectionsEqual,
-  coalesceInjection,
+  areProvidersEqual,
+  coalesceProvider,
   isObject,
   sequentialEqual,
   shallowEqual,
@@ -35,30 +35,30 @@ describe('areDependenciesChanged()', () => {
   });
 });
 
-describe('areInjectionsEqual()', () => {
-  it('returns true when both injections are null', () => {
-    expect(areInjectionsEqual(null, null)).toBe(true);
+describe('areProvidersEqual()', () => {
+  it('returns true when both providers are null', () => {
+    expect(areProvidersEqual(null, null)).toBe(true);
   });
 
-  it('returns false when one injection is null and the other is not', () => {
+  it('returns false when one provider is null and the other is not', () => {
     const a = null;
     const b = { instance: {}, next: null };
-    expect(areInjectionsEqual(a, b)).toBe(false);
-    expect(areInjectionsEqual(b, a)).toBe(false);
+    expect(areProvidersEqual(a, b)).toBe(false);
+    expect(areProvidersEqual(b, a)).toBe(false);
   });
 
-  it('returns true when injection lists are identical', () => {
+  it('returns true when provider lists are identical', () => {
     const a = { instance: {}, next: null };
-    expect(areInjectionsEqual(a, a)).toBe(true);
+    expect(areProvidersEqual(a, a)).toBe(true);
   });
 
   it('returns false when an instance differs', () => {
     const a = { instance: {}, next: null };
     const b = { instance: {}, next: null };
-    expect(areInjectionsEqual(a, b)).toBe(false);
+    expect(areProvidersEqual(a, b)).toBe(false);
   });
 
-  it('returns true when all injections are equal', () => {
+  it('returns true when all providers are equal', () => {
     const instance1 = {};
     const instance2 = {};
     const a = {
@@ -69,24 +69,24 @@ describe('areInjectionsEqual()', () => {
       instance: instance1,
       next: { instance: instance2, next: null },
     };
-    expect(areInjectionsEqual(a, b)).toBe(true);
+    expect(areProvidersEqual(a, b)).toBe(true);
   });
 });
 
-describe('coalesceInjection()', () => {
-  it('returns the old injection when injections are equal', () => {
+describe('coalesceProvider()', () => {
+  it('returns the old provider when injections are equal', () => {
     const instance = {};
     const a = { instance, next: null };
     const b = { instance, next: null };
-    expect(coalesceInjection(a, b)).toBe(a);
-    expect(coalesceInjection(b, a)).toBe(b);
+    expect(coalesceProvider(a, b)).toBe(a);
+    expect(coalesceProvider(b, a)).toBe(b);
   });
 
-  it('returns the new injection when an instance differs', () => {
+  it('returns the new provider when an instance differs', () => {
     const a = { instance: {}, next: null };
     const b = { instance: {}, next: null };
-    expect(coalesceInjection(a, b)).toBe(b);
-    expect(coalesceInjection(b, a)).toBe(a);
+    expect(coalesceProvider(a, b)).toBe(b);
+    expect(coalesceProvider(b, a)).toBe(a);
   });
 });
 

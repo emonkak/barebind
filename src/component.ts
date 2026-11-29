@@ -8,7 +8,7 @@ import type {
   UnitOfWork,
 } from './abstractions.js';
 import { isCommitted, isDetached, noop, patch } from './commit.js';
-import { coalesceInjection } from './compare.js';
+import { coalesceProvider } from './compare.js';
 import { captureOwnerStack, nameOf } from './debug.js';
 
 export class RenderError extends Error {
@@ -52,7 +52,7 @@ export class UpdateComponent implements UnitOfWork {
     const newChild = dispatcher.diff(
       oldChild,
       result.element,
-      coalesceInjection(oldChild.injection, result.injection),
+      coalesceProvider(oldChild.provider, result.provider),
       0,
       targetNode,
     );

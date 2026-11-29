@@ -2,9 +2,8 @@ import {
   type Component,
   type ComponentRenderer,
   type Dispatcher,
-  type Injectable,
-  type Injection,
   type Lanes,
+  type Provider,
   type RenderNode,
   type RenderResult,
   type UpdateHandle,
@@ -37,6 +36,11 @@ export interface HookObject<TReturn = void> {
 }
 
 export type InitialState<T> = (T extends Function ? never : T) | (() => T);
+
+export interface Injectable<TInstance, TFallback> {
+  new (...args: any[]): TInstance;
+  getFallback?(): TFallback;
+}
 
 export type NextState<T> = (T extends Function ? never : T) | ((state: T) => T);
 
@@ -119,7 +123,7 @@ export class RenderContext {
   /** @internal */
   _node: RenderNode.ComponentNode;
   /** @internal */
-  _injection: Injection | null;
+  _provider: Provider | null;
   /** @internal */
   _dispatcher: Dispatcher;
   /** @internal */
@@ -131,7 +135,7 @@ export class RenderContext {
 
   constructor(node: RenderNode.ComponentNode, dispatcher: Dispatcher) {
     this._node = node;
-    this._injection = node.injection;
+    this._provider = node.provider;
     this._dispatcher = dispatcher;
     this._renderLanes = dispatcher.renderLanes;
   }
@@ -147,13 +151,13 @@ export class RenderContext {
   inject<TInstance, TFallback = never>(
     injectable: Injectable<TInstance, TFallback>,
   ): TInstance | TFallback {
-    let injection: Injection | null = this._node.injection;
-    while (injection !== null) {
-      const instance = injection.instance;
+    let provider: Provider | null = this._node.provider;
+    while (provider !== null) {
+      const instance = provider.instance;
       if (instance instanceof injectable) {
         return instance;
       }
-      injection = injection.next;
+      provider = provider.next;
     }
     if (injectable.getFallback !== undefined) {
       return injectable.getFallback();
@@ -164,9 +168,9 @@ export class RenderContext {
   }
 
   provide<T extends object>(instance: T): void {
-    this._injection = {
+    this._provider = {
       instance,
-      next: this._injection,
+      next: this._provider,
     };
   }
 
@@ -423,7 +427,7 @@ class StatefulComponentRenderer<TProps, TReturn>
     finalizeContext(this._context);
     return {
       element,
-      injection: this._context._injection,
+      provider: this._context._provider,
       finishedLanes: this._context._renderLanes,
     };
   }
@@ -489,7 +493,7 @@ function resetContext(
   dispatcher: Dispatcher,
 ): void {
   context._node = node;
-  context._injection = node.injection;
+  context._provider = node.provider;
   context._dispatcher = dispatcher;
   context._renderLanes = dispatcher.renderLanes;
   context._hookIndex = 0;

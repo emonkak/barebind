@@ -5,11 +5,11 @@ import {
   type Dispatcher,
   Fragment,
   type HostAdapter,
-  type Injection,
   type Middleware,
   type Mutation,
   MutationType,
   type Part,
+  type Provider,
   type RenderNode,
   RenderNodeFlag,
   type RenderRoot,
@@ -21,7 +21,7 @@ import {
   type VPortal,
   type VTemplate,
 } from './abstractions.js';
-import { coalesceInjection } from './compare.js';
+import { coalesceProvider } from './compare.js';
 import { renderComponent } from './component.js';
 import {
   getHighestPriorityLane,
@@ -71,7 +71,7 @@ export class Runtime implements Dispatcher {
 
   build(
     element: VElement,
-    injection: Injection | null,
+    provider: Provider | null,
     index: number,
     parent: RenderRoot | RenderNode,
     part: Part,
@@ -84,7 +84,7 @@ export class Runtime implements Dispatcher {
         props: element.props,
         key: element.key,
         flags: element.flags,
-        injection,
+        provider,
         index,
         parent,
         alternate,
@@ -99,7 +99,7 @@ export class Runtime implements Dispatcher {
         props: element.props,
         key: element.key,
         flags: element.flags,
-        injection,
+        provider,
         index,
         parent,
         alternate,
@@ -111,7 +111,7 @@ export class Runtime implements Dispatcher {
       for (let i = 0, l = element.children.length; i < l; i++) {
         node.children[i] = this.build(
           element.children[i]!,
-          injection,
+          provider,
           i,
           node,
           part.splitPart(),
@@ -124,7 +124,7 @@ export class Runtime implements Dispatcher {
         props: element.props,
         key: element.key,
         flags: element.flags,
-        injection,
+        provider,
         index,
         parent,
         alternate,
@@ -142,7 +142,7 @@ export class Runtime implements Dispatcher {
       const result = renderComponent(node, this);
       node.children[0] = this.build(
         result.element,
-        result.injection,
+        result.provider,
         0,
         node,
         part,
@@ -157,7 +157,7 @@ export class Runtime implements Dispatcher {
         props: element.props,
         key: element.key,
         flags: element.flags,
-        injection,
+        provider,
         index,
         parent,
         alternate,
@@ -169,7 +169,7 @@ export class Runtime implements Dispatcher {
       for (let i = 0, l = element.children.length; i < l; i++) {
         node.children[i] = this.build(
           element.children[i]!,
-          injection,
+          provider,
           i,
           node,
           block.parts[i]!,
@@ -182,7 +182,7 @@ export class Runtime implements Dispatcher {
   diff(
     oldNode: RenderNode,
     newElement: VElement,
-    injection: Injection | null,
+    provider: Provider | null,
     index: number,
     parent: RenderRoot | RenderNode,
     alternate: RenderNode | null = oldNode.flags & RenderNodeFlag.Retained
@@ -194,14 +194,14 @@ export class Runtime implements Dispatcher {
         ? this.diff(
             oldNode.alternate,
             newElement,
-            injection,
+            provider,
             index,
             parent,
             alternate,
           )
         : this.build(
             newElement,
-            injection,
+            provider,
             index,
             parent,
             oldNode.part,
@@ -211,7 +211,7 @@ export class Runtime implements Dispatcher {
 
     if (
       oldNode.flags & RenderNodeFlag.Committed &&
-      oldNode.injection === injection &&
+      oldNode.provider === provider &&
       (typeof newElement.type === 'function'
         ? ((oldNode as RenderNode.ComponentNode).state.pendingLanes &
             this._renderLanes) ===
@@ -231,7 +231,7 @@ export class Runtime implements Dispatcher {
         props: newElement.props,
         key: newElement.key,
         flags: newElement.flags,
-        injection,
+        provider,
         index,
         parent,
         alternate,
@@ -246,7 +246,7 @@ export class Runtime implements Dispatcher {
         props: newElement.props,
         key: newElement.key,
         flags: newElement.flags,
-        injection,
+        provider,
         index,
         parent,
         alternate,
@@ -257,7 +257,7 @@ export class Runtime implements Dispatcher {
       };
       newNode.state = diffChildren(
         this,
-        injection,
+        provider,
         oldNode,
         newNode,
         newElement.children,
@@ -269,7 +269,7 @@ export class Runtime implements Dispatcher {
         props: newElement.props,
         key: newElement.key,
         flags: newElement.flags,
-        injection,
+        provider,
         index,
         parent,
         alternate,
@@ -283,7 +283,7 @@ export class Runtime implements Dispatcher {
       newNode.children[0] = this.diff(
         oldChild,
         result.element,
-        coalesceInjection(oldChild.injection, result.injection),
+        coalesceProvider(oldChild.provider, result.provider),
         0,
         newNode,
       );
@@ -294,7 +294,7 @@ export class Runtime implements Dispatcher {
         props: newElement.props,
         key: newElement.key,
         flags: newElement.flags,
-        injection,
+        provider,
         index,
         parent,
         alternate,
@@ -307,7 +307,7 @@ export class Runtime implements Dispatcher {
         newNode.children[i] = this.diff(
           oldNode.children[i]!,
           newElement.children[i]!,
-          injection,
+          provider,
           i,
           newNode,
         );
@@ -418,7 +418,7 @@ function compareUpdates(update1: Update, update2: Update): number {
 
 function diffChildren(
   runtime: Runtime,
-  injection: Injection | null,
+  provider: Provider | null,
   oldParent: RenderNode,
   newParent: RenderNode,
   newElements: VElement[],
@@ -454,7 +454,7 @@ function diffChildren(
       while (newHead <= newTail) {
         const newChild = runtime.build(
           newElements[newHead]!,
-          injection,
+          provider,
           newHead,
           newParent,
           newParent.part.splitPart(),
@@ -478,7 +478,7 @@ function diffChildren(
       const newChild = runtime.diff(
         oldChild,
         newElements[newHead]!,
-        injection,
+        provider,
         newHead,
         newParent,
       );
@@ -496,7 +496,7 @@ function diffChildren(
       const newChild = runtime.diff(
         oldChild,
         newElements[newTail]!,
-        injection,
+        provider,
         newTail,
         newParent,
       );
@@ -516,14 +516,14 @@ function diffChildren(
       const tailChild = runtime.diff(
         oldChildren[oldTail]!,
         newElements[newHead]!,
-        injection,
+        provider,
         newHead,
         newParent,
       );
       const headChild = runtime.diff(
         oldChildren[oldHead]!,
         newElements[newTail]!,
-        injection,
+        provider,
         newTail,
         newParent,
       );
@@ -577,7 +577,7 @@ function diffChildren(
           const newChild = runtime.diff(
             oldChildren[oldIndex]!,
             newElements[newTail]!,
-            injection,
+            provider,
             newTail,
             newParent,
           );
@@ -593,7 +593,7 @@ function diffChildren(
         } else {
           const newChild = runtime.build(
             newElements[newTail]!,
-            injection,
+            provider,
             newTail,
             newParent,
             newParent.part.splitPart(),

@@ -1,4 +1,4 @@
-import type { Injection } from './abstractions.js';
+import type { Provider } from './abstractions.js';
 
 export const { hasOwn, is, keys } = Object;
 
@@ -11,31 +11,31 @@ export function areDependenciesChanged(
   );
 }
 
-export function areInjectionsEqual(
-  oldInjection: Injection | null,
-  newInjection: Injection | null,
+export function areProvidersEqual(
+  oldProvider: Provider | null,
+  newProvider: Provider | null,
 ): boolean {
-  while (oldInjection !== newInjection) {
+  while (oldProvider !== newProvider) {
     if (
-      oldInjection === null ||
-      newInjection === null ||
-      oldInjection.instance !== newInjection.instance
+      oldProvider === null ||
+      newProvider === null ||
+      oldProvider.instance !== newProvider.instance
     ) {
       return false;
     }
-    oldInjection = oldInjection.next;
-    newInjection = newInjection.next;
+    oldProvider = oldProvider.next;
+    newProvider = newProvider.next;
   }
   return true;
 }
 
-export function coalesceInjection(
-  oldInjection: Injection | null,
-  newInjection: Injection | null,
-): Injection | null {
-  return areInjectionsEqual(oldInjection, newInjection)
-    ? oldInjection
-    : newInjection;
+export function coalesceProvider(
+  oldProvider: Provider | null,
+  newProvider: Provider | null,
+): Provider | null {
+  return areProvidersEqual(oldProvider, newProvider)
+    ? oldProvider
+    : newProvider;
 }
 
 export function isObject<T>(value: T): value is T & object {
