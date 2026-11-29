@@ -157,8 +157,8 @@ export type RenderNode =
 
 export namespace RenderNode {
   /**
-   * All node variants share the same shape (monomorphic) — only `state`
-   * differs by type. This avoids hidden-class transitions in JS engines.
+   * All node variants share the same shape (monomorphic). Only `state` differs
+   * by type, avoiding hidden-class transitions in JS engines.
    */
   interface Node<TElement extends VElement, TState> {
     type: TElement['type'];

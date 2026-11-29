@@ -3,7 +3,7 @@
 ![CI Status](https://github.com/emonkak/barebind/actions/workflows/ci.yml/badge.svg)
 [![Coverage Status](https://coveralls.io/repos/github/emonkak/barebind/badge.svg)](https://coveralls.io/github/emonkak/barebind)
 
-<img src="https://github.com/user-attachments/assets/6ec825af-eb75-476b-9800-99063df470c5" alt="Barebind—After the Magic" width="1024" height="1024">
+<img src="https://github.com/user-attachments/assets/6ec825af-eb75-476b-9800-99063df470c5" alt="Barebind - After the Magic" width="1024" height="1024">
 
 No magic, no global state, no custom compiler. Just bind data to native templates.
 
