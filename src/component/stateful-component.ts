@@ -376,7 +376,7 @@ export function createComponent<TProps extends object = {}, TReturn = unknown>(
     return new VNode(StatefulComponent, props, []);
   }
 
-  StatefulComponent.createRenderer = () =>
+  StatefulComponent.instantiate = () =>
     new StatefulComponentRenderer(componentFn, arePropsEqual);
 
   DEBUG: {

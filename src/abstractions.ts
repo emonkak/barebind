@@ -36,7 +36,7 @@ export type CommitHandler = (commit: Commit) => Promise<void> | void;
 
 export interface Component<TProps> {
   (props: TProps): VComponent<TProps>;
-  createRenderer(): ComponentRenderer<TProps>;
+  instantiate(): ComponentRenderer<TProps>;
 }
 
 export interface ComponentRenderer<TProps> {

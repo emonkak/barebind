@@ -132,7 +132,7 @@ export class Runtime implements Dispatcher {
         part,
         level,
         state: {
-          renderer: element.type.createRenderer(),
+          renderer: element.type.instantiate(),
           txId: 0,
           version: 0,
           pendingLanes: Lane.NoLanes,
