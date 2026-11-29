@@ -2,17 +2,17 @@ import {
   Bind,
   type HostNode,
   MutationType,
-  NodeFlag,
   type RenderNode,
+  RenderNodeFlag,
   type RenderRoot,
 } from './abstractions.js';
 
 export function isCommitted(node: RenderNode): boolean {
-  return (node.flags & NodeFlag.Committed) !== NodeFlag.NoFlags;
+  return (node.flags & RenderNodeFlag.Committed) !== RenderNodeFlag.NoFlags;
 }
 
 export function isDetached(node: RenderNode): boolean {
-  return (node.flags & NodeFlag.Detached) !== NodeFlag.NoFlags;
+  return (node.flags & RenderNodeFlag.Detached) !== RenderNodeFlag.NoFlags;
 }
 
 export function mount(node: RenderNode): void {
@@ -40,7 +40,7 @@ function afterCommit(node: RenderNode): void {
       node.state.renderer.afterCommit();
       node.state.connectedNode = node;
     }
-    node.flags |= NodeFlag.Committed;
+    node.flags |= RenderNodeFlag.Committed;
   }
 }
 
@@ -109,7 +109,7 @@ function applyPatch(
       }
     }
   }
-  oldNode.flags &= ~NodeFlag.Committed;
+  oldNode.flags &= ~RenderNodeFlag.Committed;
 }
 
 function getChildHostNode(node: RenderNode): HostNode | null {
@@ -203,5 +203,5 @@ function unmountChild(child: RenderNode, cascade: boolean = false): void {
     }
   }
   child.parent = null;
-  child.flags |= NodeFlag.Detached;
+  child.flags |= RenderNodeFlag.Detached;
 }

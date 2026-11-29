@@ -9,7 +9,7 @@ export const enum MutationType {
   Remove = 3,
 }
 
-export const enum NodeFlag {
+export const enum RenderNodeFlag {
   NoFlags /*   */ = 0b00,
   Committed /* */ = 0b01,
   Detached /*  */ = 0b10,
