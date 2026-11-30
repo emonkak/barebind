@@ -24,10 +24,10 @@ export class RenderError extends Error {
   }
 }
 
-export class UpdateComponent implements UnitOfWork {
-  private readonly _node: RenderNode.ComponentNode;
+export class UpdateComponent<TProps> implements UnitOfWork {
+  private readonly _node: RenderNode.ComponentNode<TProps>;
 
-  constructor(node: RenderNode.ComponentNode) {
+  constructor(node: RenderNode.ComponentNode<TProps>) {
     this._node = node;
   }
 

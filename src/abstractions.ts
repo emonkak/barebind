@@ -174,8 +174,8 @@ export namespace RenderNode {
 
   export interface BlockNode extends Node<VPortal | VTemplate, Block> {}
 
-  export interface ComponentNode<TProps = unknown>
-    extends Node<VComponent, ComponentState<TProps>> {}
+  export interface ComponentNode<TProps = any>
+    extends Node<VComponent<TProps>, ComponentState<TProps>> {}
 
   export interface FragmentNode extends Node<VFragment, Mutation[]> {}
 }
