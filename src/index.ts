@@ -20,10 +20,10 @@ export {
   type HookObject,
   RenderContext,
 } from './component/stateful-component.js';
-export { RenderError } from './component.js';
 export { DOMAdapter } from './dom/adapter.js';
 export { DOMAdapterError } from './dom/error.js';
 export { DOMRoot } from './dom/root.js';
+export { RenderError } from './render.js';
 export {
   Runtime,
   step,

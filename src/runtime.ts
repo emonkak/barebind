@@ -6,8 +6,6 @@ import {
   Fragment,
   type HostAdapter,
   type Middleware,
-  type Mutation,
-  MutationType,
   type Part,
   type Provider,
   type RenderNode,
@@ -22,7 +20,6 @@ import {
   type VTemplate,
 } from './abstractions.js';
 import { coalesceProvider } from './compare.js';
-import { renderComponent } from './component.js';
 import {
   getHighestPriorityLane,
   getPriorityFromLanes,
@@ -30,6 +27,7 @@ import {
   Lane,
 } from './lane.js';
 import { PriorityQueue } from './queue.js';
+import { reconcileChildren, renderComponent } from './render.js';
 
 export class Runtime implements Dispatcher {
   /** @internal */
@@ -255,12 +253,12 @@ export class Runtime implements Dispatcher {
         part: oldNode.part,
         state: (oldNode as RenderNode.FragmentNode).state,
       };
-      newNode.state = diffChildren(
-        this,
-        provider,
+      newNode.state = reconcileChildren(
         oldNode,
         newNode,
         newElement.children,
+        provider,
+        this,
       );
       return newNode;
     } else if (typeof newElement.type === 'function') {
@@ -393,18 +391,6 @@ export async function step(runtime: Runtime): Promise<boolean> {
   return true;
 }
 
-function buildKeyToIndexMap<T>(
-  keys: T[],
-  head: number,
-  tail: number,
-): Map<T, number> {
-  const keyToIndexMap = new Map();
-  for (let i = head; i <= tail; i++) {
-    keyToIndexMap.set(keys[i]!, i);
-  }
-  return keyToIndexMap;
-}
-
 function compareUpdates(update1: Update, update2: Update): number {
   const lane1 = getHighestPriorityLane(update1.lanes);
   const lane2 = getHighestPriorityLane(update2.lanes);
@@ -414,204 +400,6 @@ function compareUpdates(update1: Update, update2: Update): number {
   const level1 = update1.unitOfWork.scope.level;
   const level2 = update2.unitOfWork.scope.level;
   return level1 - level2;
-}
-
-function diffChildren(
-  runtime: Runtime,
-  provider: Provider | null,
-  oldParent: RenderNode,
-  newParent: RenderNode,
-  newElements: VElement[],
-): Mutation[] {
-  const oldChildren: (RenderNode | undefined)[] = oldParent.children.slice();
-  const newChildren = newParent.children;
-  const oldKeys = oldChildren.map((child) => child!.key);
-  const newKeys = newElements.map((element) => element.key);
-  const newMutations: Mutation[] = [];
-
-  let oldHead = 0;
-  let newHead = 0;
-  let oldTail = oldKeys.length - 1;
-  let newTail = newKeys.length - 1;
-  let oldKeyToIndexMap: Map<unknown, number> | undefined;
-  let newKeyToIndexMap: Map<unknown, number> | undefined;
-
-  while (true) {
-    if (newHead > newTail) {
-      while (oldHead <= oldTail) {
-        const oldChild = oldChildren[oldHead];
-        if (oldChild !== undefined) {
-          newMutations.push({
-            type: MutationType.Remove,
-            node: oldChild,
-          });
-        }
-        oldHead++;
-      }
-      break;
-    }
-    if (oldHead > oldTail) {
-      while (newHead <= newTail) {
-        const newChild = runtime.build(
-          newElements[newHead]!,
-          provider,
-          newHead,
-          newParent,
-          newParent.part.splitPart(),
-        );
-        newMutations.push({
-          type: MutationType.Insert,
-          node: newChild,
-          afterNode: newChildren[newTail + 1],
-        });
-        newChildren[newHead] = newChild;
-        newHead++;
-      }
-      break;
-    }
-    if (oldChildren[oldHead] === undefined) {
-      oldHead++;
-    } else if (oldChildren[oldTail] === undefined) {
-      oldTail--;
-    } else if (oldKeys[oldHead] === newKeys[newHead]) {
-      const oldChild = oldChildren[oldHead]!;
-      const newChild = runtime.diff(
-        oldChild,
-        newElements[newHead]!,
-        provider,
-        newHead,
-        newParent,
-      );
-      newMutations.push({
-        type: MutationType.Update,
-        oldNode: oldChild,
-        newNode: newChild,
-        index: newHead,
-      });
-      newChildren[newHead] = newChild;
-      oldHead++;
-      newHead++;
-    } else if (oldKeys[oldTail] === newKeys[newTail]) {
-      const oldChild = oldChildren[oldTail]!;
-      const newChild = runtime.diff(
-        oldChild,
-        newElements[newTail]!,
-        provider,
-        newTail,
-        newParent,
-      );
-      newMutations.push({
-        type: MutationType.Update,
-        oldNode: oldChild,
-        newNode: newChild,
-        index: newTail,
-      });
-      newChildren[newTail] = newChild;
-      oldTail--;
-      newTail--;
-    } else if (
-      oldKeys[oldHead] === newKeys[newTail] &&
-      oldKeys[oldTail] === newKeys[newHead]
-    ) {
-      const tailChild = runtime.diff(
-        oldChildren[oldTail]!,
-        newElements[newHead]!,
-        provider,
-        newHead,
-        newParent,
-      );
-      const headChild = runtime.diff(
-        oldChildren[oldHead]!,
-        newElements[newTail]!,
-        provider,
-        newTail,
-        newParent,
-      );
-      newMutations.push({
-        type: MutationType.UpdateAndMove,
-        oldNode: oldChildren[oldTail]!,
-        newNode: tailChild,
-        afterNode: oldChildren[oldHead],
-        index: newHead,
-      });
-      newMutations.push({
-        type: MutationType.UpdateAndMove,
-        oldNode: oldChildren[oldHead]!,
-        newNode: headChild,
-        afterNode: newChildren[newTail + 1],
-        index: newTail,
-      });
-      newChildren[newHead] = tailChild;
-      newChildren[newTail] = headChild;
-      oldHead++;
-      newHead++;
-      oldTail--;
-      newTail--;
-    } else {
-      newKeyToIndexMap ??= buildKeyToIndexMap(newKeys, newHead, newTail);
-
-      if (!newKeyToIndexMap.has(oldKeys[oldHead]!)) {
-        const oldChild = oldChildren[oldHead]!;
-        newMutations.push({
-          type: MutationType.Remove,
-          node: oldChild,
-        });
-        oldHead++;
-      } else if (!newKeyToIndexMap.has(oldKeys[oldTail]!)) {
-        const oldChild = oldChildren[oldTail]!;
-        newMutations.push({
-          type: MutationType.Remove,
-          node: oldChild,
-        });
-        oldTail--;
-      } else {
-        oldKeyToIndexMap ??= buildKeyToIndexMap(oldKeys, oldHead, oldTail);
-        const oldIndex = oldKeyToIndexMap.get(newKeys[newTail]!);
-
-        if (
-          oldIndex !== undefined &&
-          oldIndex >= oldHead &&
-          oldIndex <= oldTail &&
-          oldChildren[oldIndex] !== undefined
-        ) {
-          const newChild = runtime.diff(
-            oldChildren[oldIndex]!,
-            newElements[newTail]!,
-            provider,
-            newTail,
-            newParent,
-          );
-          newMutations.push({
-            type: MutationType.UpdateAndMove,
-            oldNode: oldChildren[oldIndex]!,
-            newNode: newChild,
-            afterNode: newChildren[newTail + 1],
-            index: newTail,
-          });
-          newChildren[newTail] = newChild;
-          oldChildren[oldIndex] = undefined;
-        } else {
-          const newChild = runtime.build(
-            newElements[newTail]!,
-            provider,
-            newTail,
-            newParent,
-            newParent.part.splitPart(),
-          );
-          newMutations.push({
-            type: MutationType.Insert,
-            node: newChild,
-            afterNode: newChildren[newTail + 1],
-          });
-          newChildren[newTail] = newChild;
-        }
-
-        newTail--;
-      }
-    }
-  }
-
-  return newMutations;
 }
 
 async function flush(runtime: Runtime): Promise<void> {

@@ -12,8 +12,8 @@ import {
   VNode,
 } from '../abstractions.js';
 import { areDependenciesChanged, is } from '../compare.js';
-import { UpdateComponent } from '../component.js';
 import { Lane } from '../lane.js';
+import { UpdateComponent } from '../render.js';
 import { Ref, wrap } from '../vnode.js';
 
 const enum HookType {
