@@ -165,8 +165,8 @@ export namespace RenderNode {
     parent: RenderRoot | RenderNode | null;
     alternate: RenderNode | null;
     children: RenderNode[];
-    part: Part;
     level: number;
+    part: Part;
     state: TState;
   }
 

@@ -89,8 +89,8 @@ export class Runtime implements Dispatcher {
         parent,
         alternate,
         children: [],
-        part,
         level,
+        part,
         state: null,
       };
     } else if (element.type === Fragment) {
@@ -104,8 +104,8 @@ export class Runtime implements Dispatcher {
         parent,
         alternate,
         children: new Array(element.children.length),
-        part,
         level,
+        part,
         state: [],
       };
       for (let i = 0, l = element.children.length; i < l; i++) {
@@ -129,8 +129,8 @@ export class Runtime implements Dispatcher {
         parent,
         alternate,
         children: new Array(1),
-        part,
         level,
+        part,
         state: {
           renderer: element.type.instantiate(),
           txId: 0,
@@ -162,8 +162,8 @@ export class Runtime implements Dispatcher {
         parent,
         alternate,
         children: new Array(element.children.length),
-        part,
         level,
+        part,
         state: block,
       };
       for (let i = 0, l = element.children.length; i < l; i++) {
@@ -236,8 +236,8 @@ export class Runtime implements Dispatcher {
         parent,
         alternate,
         children: [],
-        part: oldNode.part,
         level: oldNode.level,
+        part: oldNode.part,
         state: (oldNode as RenderNode.BindNode).state,
       };
     } else if (newElement.type === Fragment) {
@@ -251,8 +251,8 @@ export class Runtime implements Dispatcher {
         parent,
         alternate,
         children: new Array(newElement.children.length),
-        part: oldNode.part,
         level: oldNode.level,
+        part: oldNode.part,
         state: (oldNode as RenderNode.FragmentNode).state,
       };
       newNode.state = diffChildren(
@@ -274,8 +274,8 @@ export class Runtime implements Dispatcher {
         parent,
         alternate,
         children: new Array(1),
-        part: oldNode.part,
         level: oldNode.level,
+        part: oldNode.part,
         state: (oldNode as RenderNode.ComponentNode).state,
       };
       const oldChild = oldNode.children[0]!;
@@ -299,8 +299,8 @@ export class Runtime implements Dispatcher {
         parent,
         alternate,
         children: new Array(newElement.children.length),
-        part: oldNode.part,
         level: oldNode.level,
+        part: oldNode.part,
         state: (oldNode as RenderNode.BlockNode).state,
       };
       for (let i = 0, l = newElement.children.length; i < l; i++) {
