@@ -196,7 +196,7 @@ export class RenderContext {
     let currentHook = this._hooks[this._hookIndex++];
 
     if (currentHook !== undefined) {
-      ensureHookType(HookType.EFFECT, currentHook);
+      ensureHookType(currentHook, HookType.EFFECT);
       currentHook.dirty ||= areDependenciesChanged(currentHook.deps, deps);
       currentHook.setup = setup;
       currentHook.deps = deps;
@@ -216,7 +216,7 @@ export class RenderContext {
     let currentHook = this._hooks[this._hookIndex++];
 
     if (currentHook !== undefined) {
-      ensureHookType(HookType.ID, currentHook);
+      ensureHookType(currentHook, HookType.ID);
     } else {
       currentHook = {
         type: HookType.ID,
@@ -235,7 +235,7 @@ export class RenderContext {
     let currentHook = this._hooks[this._hookIndex++];
 
     if (currentHook !== undefined) {
-      ensureHookType(HookType.MEMO, currentHook);
+      ensureHookType(currentHook, HookType.MEMO);
       if (areDependenciesChanged(currentHook.deps, deps)) {
         currentHook.result = computation();
       }
@@ -266,7 +266,7 @@ export class RenderContext {
     let currentHook = this._hooks[this._hookIndex++];
 
     if (currentHook !== undefined) {
-      ensureHookType(HookType.REDUCER, currentHook);
+      ensureHookType(currentHook, HookType.REDUCER);
 
       const { dispatcher, memoizedState, memoizedActions } = currentHook;
       const renderLanes = this._renderLanes;
@@ -449,8 +449,8 @@ function commitContext(context: RenderContext): void {
 }
 
 function ensureHookType<TExpectedType extends Hook['type']>(
-  expectedType: TExpectedType,
   hook: Hook,
+  expectedType: TExpectedType,
 ): asserts hook is Hook & { type: TExpectedType } {
   if (hook.type !== expectedType) {
     throw new TypeError(
@@ -463,7 +463,7 @@ function finalizeContext(context: RenderContext): void {
   let currentHook = context._hooks[context._hookIndex++];
 
   if (currentHook !== undefined) {
-    ensureHookType(HookType.FINALIZER, currentHook);
+    ensureHookType(currentHook, HookType.FINALIZER);
   } else {
     currentHook = { type: HookType.FINALIZER };
     context._hooks.push(currentHook);
