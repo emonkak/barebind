@@ -355,7 +355,7 @@ function navigateNode(
   }
 
   // Descend from current node to the target.
-  for (let i = prefixIndex; i < newPath.length; i++) {
+  for (let i = prefixIndex, l = newPath.length; i < l; i++) {
     if ((targetNode = targetNode.firstChild) === null) {
       return null;
     }
