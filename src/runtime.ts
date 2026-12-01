@@ -9,7 +9,6 @@ import {
   type Part,
   type Provider,
   type RenderNode,
-  RenderNodeFlag,
   type RenderRoot,
   type UnitOfWork,
   type Update,
@@ -19,6 +18,7 @@ import {
   type VPortal,
   type VTemplate,
 } from './abstractions.js';
+import { isCommitted, isRetained } from './commit.js';
 import { coalesceProvider } from './compare.js';
 import {
   getHighestPriorityLane,
@@ -183,9 +183,7 @@ export class Runtime implements Dispatcher {
     provider: Provider | null,
     index: number,
     parent: RenderRoot | RenderNode,
-    alternate: RenderNode | null = oldNode.flags & RenderNodeFlag.Retained
-      ? oldNode
-      : null,
+    alternate: RenderNode | null = isRetained(oldNode) ? oldNode : null,
   ): RenderNode {
     if (oldNode.type !== newElement.type || oldNode.key !== newElement.key) {
       return oldNode.alternate !== null
@@ -208,7 +206,7 @@ export class Runtime implements Dispatcher {
     }
 
     if (
-      oldNode.flags & RenderNodeFlag.Committed &&
+      isCommitted(oldNode) &&
       oldNode.provider === provider &&
       (typeof newElement.type === 'function'
         ? ((oldNode as RenderNode.ComponentNode).state.pendingLanes &

@@ -15,6 +15,10 @@ export function isDetached(node: RenderNode): boolean {
   return (node.flags & RenderNodeFlag.Detached) !== RenderNodeFlag.NoFlags;
 }
 
+export function isRetained(node: RenderNode): boolean {
+  return (node.flags & RenderNodeFlag.Retained) !== RenderNodeFlag.NoFlags;
+}
+
 export function mount(node: RenderNode): void {
   mountChild(node, null);
   afterCommit(node);
