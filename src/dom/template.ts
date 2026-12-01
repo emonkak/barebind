@@ -153,9 +153,9 @@ export class DOMTemplate {
             'There is no node that the hole indicates. The template may have been modified.',
           );
         }
+        parts[i] = resolvePart(hole, nextNode);
         currentNode = nextNode;
         currentPath = hole.path;
-        parts[i] = resolvePart(hole, currentNode);
       }
     }
 
@@ -306,13 +306,13 @@ function isFirstRootNodeHole(hole: Hole): boolean {
 }
 
 function navigateNode(
-  initialNode: Node,
+  sourceNode: Node,
   oldPath: number[],
   newPath: number[],
 ): Node | null {
   const oldLevel = oldPath.length;
   const newLevel = newPath.length;
-  let currentNode: Node | null = initialNode;
+  let targetNode: Node | null = sourceNode;
 
   // Find the first level where paths differ.
   let prefixIndex = 0;
@@ -329,12 +329,12 @@ function navigateNode(
   let pivotIndex: number = 0;
   for (let i = oldLevel - 1; i >= prefixIndex; i--) {
     pivotIndex = oldPath[i]!;
-    pivotNode = currentNode;
+    pivotNode = targetNode;
     // SAFETY: The traversal always starts from the fragment root, and
     // currentPath is the path from a previous successful traversal, so
     // currentNode is always a descendant of the fragment. We never ascend
     // past the fragment itself.
-    currentNode = currentNode.parentNode!;
+    targetNode = targetNode.parentNode!;
   }
 
   // Move horizontally from the old child to the new target at the divergence
@@ -345,9 +345,9 @@ function navigateNode(
     pivotIndex < newPath[prefixIndex]!
   ) {
     const targetIndex = newPath[prefixIndex]!;
-    currentNode = pivotNode;
+    targetNode = pivotNode;
     for (let i = pivotIndex; i < targetIndex; i++) {
-      if ((currentNode = currentNode.nextSibling) === null) {
+      if ((targetNode = targetNode.nextSibling) === null) {
         return null;
       }
     }
@@ -356,18 +356,18 @@ function navigateNode(
 
   // Descend from current node to the target.
   for (let i = prefixIndex; i < newPath.length; i++) {
-    if ((currentNode = currentNode.firstChild) === null) {
+    if ((targetNode = targetNode.firstChild) === null) {
       return null;
     }
     const targetIndex = newPath[i]!;
     for (let j = 0; j < targetIndex; j++) {
-      if ((currentNode = currentNode.nextSibling) === null) {
+      if ((targetNode = targetNode.nextSibling) === null) {
         return null;
       }
     }
   }
 
-  return currentNode;
+  return targetNode;
 }
 
 function parseTemplate(
