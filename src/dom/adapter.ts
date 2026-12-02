@@ -30,10 +30,9 @@ export class DOMAdapter implements HostAdapter {
         ? Lane.UserVisibleLane
         : Lane.UserBlockingLane;
     }
-    if (this._document.readyState !== 'complete') {
-      return Lane.UserBlockingLane;
-    }
-    return Lane.BackgroundLane;
+    return this._document.readyState !== 'complete'
+      ? Lane.SyncLane
+      : Lane.BackgroundLane;
   }
 
   renderPortal(element: VPortal): DOMBlock {

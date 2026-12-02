@@ -34,11 +34,11 @@ describe('DOMAdapter', () => {
     });
 
     it.each(['loading', 'interactive'] as const)(
-      'returns UserBlockingLane when readyState is "%s" and there is no current event',
+      'returns SyncLane when readyState is "%s" and there is no current event',
       (readyState) => {
         vi.spyOn(document, 'readyState', 'get').mockReturnValue(readyState);
         vi.spyOn(window, 'event', 'get').mockReturnValue(undefined);
-        expect(adapter.getRenderLanes()).toBe(Lane.UserBlockingLane);
+        expect(adapter.getRenderLanes()).toBe(Lane.SyncLane);
       },
     );
 
