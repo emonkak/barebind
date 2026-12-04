@@ -8,4 +8,5 @@ export {
   type Unsubscribe,
   WritableSignal,
 } from './signal/signal.js';
+export { Switched } from './signal/switched.js';
 export { Tree, unwrap } from './signal/tree.js';
