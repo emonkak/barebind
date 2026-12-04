@@ -2,7 +2,7 @@ export { Accessor } from './signal/accessor.js';
 export { Atom } from './signal/atom.js';
 export { Derived } from './signal/derived.js';
 export {
-  type InvalidateEvent,
+  type InvalidationEvent,
   Signal,
   type Subscriber,
   type Unsubscribe,

@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { Atom } from '@/addons/signal/atom.js';
-import type { InvalidateEvent, Signal } from '@/addons/signal/signal.js';
+import type { InvalidationEvent, Signal } from '@/addons/signal/signal.js';
 
 describe('Atom', () => {
   describe('set value()', () => {
@@ -20,7 +20,7 @@ describe('Atom', () => {
   describe('invalidate()', () => {
     it('increments the version and then notifies subscribers', () => {
       const atom = new Atom('a');
-      const event: InvalidateEvent = {
+      const event: InvalidationEvent = {
         type: 'set',
         source: atom as Signal<unknown>,
         path: [],

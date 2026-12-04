@@ -11,11 +11,11 @@ import {
 } from '../../component/stateful-component.js';
 import { LinkedList } from './linked-list.js';
 
-export type InvalidateEvent<T = unknown> =
-  | InvalidateEvent.DeleteEvent<T>
-  | InvalidateEvent.SetEvent<T>;
+export type InvalidationEvent<T = unknown> =
+  | InvalidationEvent.DeleteEvent<T>
+  | InvalidationEvent.SetEvent<T>;
 
-export namespace InvalidateEvent {
+export namespace InvalidationEvent {
   export interface DeleteEvent<T = unknown> {
     readonly type: 'delete';
     readonly source: Signal<T>;
@@ -31,7 +31,7 @@ export namespace InvalidateEvent {
   }
 }
 
-export type Subscriber = (event: InvalidateEvent) => void;
+export type Subscriber = (event: InvalidationEvent) => void;
 
 export type Unsubscribe = () => void;
 
@@ -109,10 +109,10 @@ export abstract class WritableSignal<T> extends Signal<T> {
     return this._version;
   }
 
-  invalidate<T>(event: InvalidateEvent<T>): void {
+  invalidate<T>(event: InvalidationEvent<T>): void {
     this._version++;
     for (const subscriber of this._subscribers) {
-      subscriber(event as InvalidateEvent<unknown>);
+      subscriber(event as InvalidationEvent<unknown>);
     }
   }
 
