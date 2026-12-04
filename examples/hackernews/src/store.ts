@@ -1,4 +1,4 @@
-import { Derivable } from 'barebind/addons/signal';
+import { Tree } from 'barebind/addons/signal';
 
 const STORY_API_ORIGIN = 'https://node-hnapi.herokuapp.com';
 const USER_API_ORIGIN = 'https://hacker-news.firebaseio.com';
@@ -75,15 +75,11 @@ export class UserState {
 }
 
 export class AppStore {
-  readonly itemState$: Derivable<ItemState> = Derivable.from<ItemState>(
-    new ItemState(),
-  );
-  readonly storyState$: Derivable<StoryState> = Derivable.from<StoryState>(
+  readonly itemState$: Tree<ItemState> = Tree.from<ItemState>(new ItemState());
+  readonly storyState$: Tree<StoryState> = Tree.from<StoryState>(
     new StoryState(),
   );
-  readonly userState$: Derivable<UserState> = Derivable.from<UserState>(
-    new UserState(),
-  );
+  readonly userState$: Tree<UserState> = Tree.from<UserState>(new UserState());
 
   async fetchItem(id: number): Promise<void> {
     const isLoading$ = this.itemState$.get('isLoading');

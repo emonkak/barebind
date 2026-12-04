@@ -1,4 +1,4 @@
-import { Derivable } from 'barebind/addons/signal';
+import { Tree } from 'barebind/addons/signal';
 
 export interface Todo {
   id: string;
@@ -31,10 +31,10 @@ export class TodoState {
 }
 
 export class TodoStore {
-  readonly state$: Derivable<TodoState>;
+  readonly state$: Tree<TodoState>;
 
   constructor(initialState: TodoState) {
-    this.state$ = Derivable.from(initialState);
+    this.state$ = Tree.from(initialState);
   }
 
   addTodo(title: string): void {

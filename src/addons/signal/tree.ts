@@ -32,31 +32,31 @@ type NormalizedKey = string | symbol;
 
 type Primitive = bigint | string | number | symbol | null | undefined;
 
-export class Derivable<T> extends Signal<T> {
+export class Tree<T> extends Signal<T> {
   /** @internal */
   _source: Signal<T>;
   /** @internal */
-  _owner: Derivable<unknown> | null;
+  _parent: Tree<unknown> | null;
   /** @internal */
   _key: NormalizedKey | null;
   /** @internal */
   _flags: number;
   /** @internal */
-  _properties: Map<NormalizedKey, Derivable<unknown>> | null = null;
+  _children: Map<NormalizedKey, Tree<unknown>> | null = null;
 
-  static from<T>(value: T): Derivable<T> {
-    return new Derivable(new Atom(value), null, null, NO_FLAGS);
+  static from<T>(value: T): Tree<T> {
+    return new Tree(new Atom(value), null, null, NO_FLAGS);
   }
 
   constructor(
     source: Signal<T>,
-    owner: Derivable<any> | null,
+    parent: Tree<any> | null,
     key: NormalizedKey | null,
     flags: number,
   ) {
     super();
     this._source = source;
-    this._owner = owner;
+    this._parent = parent;
     this._key = key;
     this._flags = flags;
   }
@@ -78,24 +78,24 @@ export class Derivable<T> extends Signal<T> {
   }
 
   delete(): void {
-    deleteProperty(this);
+    deleteChild(this);
   }
 
   get<K extends keyof NonPrimitive<T>>(
     key: K,
-  ): T extends object ? Derivable<Get<NonPrimitive<T>, K>> : undefined;
-  get(key: PropertyKey): T extends object ? Derivable<never> : undefined;
-  get(key: PropertyKey): Derivable<any> | Derivable<never> | undefined {
+  ): T extends object ? Tree<Get<NonPrimitive<T>, K>> : undefined;
+  get(key: PropertyKey): T extends object ? Tree<never> : undefined;
+  get(key: PropertyKey): Tree<any> | undefined {
     const target = this._source.value;
     return isNonPrimitive(target)
-      ? getProperty(this, target, normalizeKey(key))
+      ? getChild(this, target, normalizeKey(key))
       : undefined;
   }
 
   scope<TReturn>(callback: (draft: T) => TReturn): TReturn {
     const target = this._source.value;
     if (isNonPrimitive(target)) {
-      const { proxy, revoke } = draftTarget(this, target);
+      const { proxy, revoke } = createDraft(this, target);
       try {
         return callback(proxy);
       } finally {
@@ -140,87 +140,65 @@ export function unwrap<T>(value: T): T {
   return (value as any)?.[UNWRAP_TAG] ?? value;
 }
 
-function commitValue<T>(receiver: Derivable<T>): T {
-  let pendingValue = receiver._source.value;
-  if (receiver._flags & FLAG_NEEDS_COMMIT) {
+function commitValue<T>(tree: Tree<T>): T {
+  let pendingValue = tree._source.value;
+  if (tree._flags & FLAG_NEEDS_COMMIT) {
     pendingValue = shallowClone(pendingValue);
-    for (const [key, prop] of receiver._properties!.entries()) {
-      if (prop._flags & FLAG_DELETED_PROPERTY) {
+    for (const [key, child] of tree._children!.entries()) {
+      if (child._flags & FLAG_DELETED_PROPERTY) {
         delete (pendingValue as any)[key];
-      } else if (prop._flags & FLAG_PENDING_VALUE) {
-        (pendingValue as any)[key] = prop.value;
-        prop._flags &= ~FLAG_PENDING_VALUE;
+      } else if (child._flags & FLAG_PENDING_VALUE) {
+        (pendingValue as any)[key] = child.value;
+        child._flags &= ~FLAG_PENDING_VALUE;
       }
     }
     // SAFETY: The signal is always WritableSignal if FLAG_NEEDS_COMMIT is set.
-    (receiver._source as WritableSignal<T>).write(pendingValue);
-    receiver._flags &= ~FLAG_NEEDS_COMMIT;
+    (tree._source as WritableSignal<T>).write(pendingValue);
+    tree._flags &= ~FLAG_NEEDS_COMMIT;
   }
   return pendingValue;
 }
 
-function deleteProperty<T>(prop: Derivable<T>): void {
-  for (
-    let owner = prop._owner, reversePath = [prop._key!];
-    owner !== null;
-    owner = owner._owner
-  ) {
-    if (owner._source instanceof WritableSignal) {
-      const level = reversePath.length;
-      owner._source.invalidate({
-        type: 'delete',
-        source: prop._source,
-        get path() {
-          return reversePath.slice(0, level).reverse();
-        },
-      });
-    }
-    owner._flags |= FLAG_DIRTY_VALUE;
-    reversePath.push(owner._key!);
-  }
-  prop._flags |= FLAG_DELETED_PROPERTY;
-}
-
-function draftTarget<T>(
-  receiver: Derivable<T>,
+function createDraft<T>(
+  tree: Tree<T>,
   target: T & object,
-  trackProperty: typeof getProperty = getProperty,
+  trackChild: typeof getChild = getChild,
 ): { proxy: T; revoke: () => void } {
   const { proxy, revoke } = Proxy.revocable(target, {
     deleteProperty(target, key) {
-      const prop = getProperty(receiver, target, key);
-      const success = !!(prop._flags & FLAG_CONFIGURABLE_PROPERTY);
+      const child = getChild(tree, target, key);
+      const success = !!(child._flags & FLAG_CONFIGURABLE_PROPERTY);
       if (success) {
-        deleteProperty(prop);
+        deleteChild(child);
       }
       return success;
     },
     get(target, key, _proxyReceiver) {
       if (key === UNWRAP_TAG) {
-        return commitValue(receiver);
+        return commitValue(tree);
       }
-      const prop = trackProperty(receiver, target, key);
-      if (prop._flags & FLAG_DELETED_PROPERTY) {
+      const child = trackChild(tree, target, key);
+      if (child._flags & FLAG_DELETED_PROPERTY) {
         return undefined;
       }
-      if (prop._flags & FLAG_ENUMERABLE_PROPERTY) {
-        const target = prop._source.value;
+      if (child._flags & FLAG_ENUMERABLE_PROPERTY) {
+        const target = child._source.value;
         if (isNonPrimitive(target)) {
-          const { proxy, revoke } = draftTarget(prop, target);
+          const { proxy, revoke } = createDraft(child, target);
           revokeBatch.push(revoke);
           return proxy;
         }
       }
-      return commitValue(prop);
+      return commitValue(child);
     },
     getOwnPropertyDescriptor(target, key) {
-      const prop = getProperty(receiver, target, key);
-      if (prop._flags & FLAG_DELETED_PROPERTY) {
+      const child = getChild(tree, target, key);
+      if (child._flags & FLAG_DELETED_PROPERTY) {
         return undefined;
       }
-      if (prop._flags & FLAG_DYNAMIC_PROPERTY) {
+      if (child._flags & FLAG_DYNAMIC_PROPERTY) {
         return {
-          value: prop._source.value,
+          value: child._source.value,
           writable: true,
           enumerable: true,
           configurable: true,
@@ -229,10 +207,10 @@ function draftTarget<T>(
       return Reflect.getOwnPropertyDescriptor(target, key);
     },
     set(target, key, value, _proxyReceiver) {
-      const prop = getProperty(receiver, target, key);
-      const success = !!(prop._flags & FLAG_WRITABLE_PROPERTY);
+      const child = getChild(tree, target, key);
+      const success = !!(child._flags & FLAG_WRITABLE_PROPERTY);
       if (success) {
-        setPendingValue(prop, finalizeValue(value));
+        setPendingValue(child, finalizeValue(value));
       }
       return success;
     },
@@ -240,20 +218,20 @@ function draftTarget<T>(
       if (key === UNWRAP_TAG) {
         return true;
       }
-      const prop = receiver._properties?.get(key);
-      return prop !== undefined
-        ? !(prop._flags & FLAG_DELETED_PROPERTY)
+      const child = tree._children?.get(key);
+      return child !== undefined
+        ? !(child._flags & FLAG_DELETED_PROPERTY)
         : Reflect.has(target, key);
     },
     ownKeys(target) {
       const baseKeys = Reflect.ownKeys(target);
-      if (receiver._properties !== null) {
+      if (tree._children !== null) {
         const deletedKeys: NormalizedKey[] = [];
         const dynamicKeys: NormalizedKey[] = [];
-        for (const [key, prop] of receiver._properties.entries()) {
-          if (prop._flags & FLAG_DELETED_PROPERTY) {
+        for (const [key, child] of tree._children.entries()) {
+          if (child._flags & FLAG_DELETED_PROPERTY) {
             deletedKeys.push(key);
-          } else if (prop._flags & FLAG_DYNAMIC_PROPERTY) {
+          } else if (child._flags & FLAG_DYNAMIC_PROPERTY) {
             dynamicKeys.push(key);
           }
         }
@@ -282,6 +260,28 @@ function draftTarget<T>(
   };
 }
 
+function deleteChild<T>(tree: Tree<T>): void {
+  for (
+    let parent = tree._parent, reversePath = [tree._key!];
+    parent !== null;
+    parent = parent._parent
+  ) {
+    if (parent._source instanceof WritableSignal) {
+      const level = reversePath.length;
+      parent._source.invalidate({
+        type: 'delete',
+        source: tree._source,
+        get path() {
+          return reversePath.slice(0, level).reverse();
+        },
+      });
+    }
+    parent._flags |= FLAG_DIRTY_VALUE;
+    reversePath.push(parent._key!);
+  }
+  tree._flags |= FLAG_DELETED_PROPERTY;
+}
+
 function finalizeValue<T>(target: T): T {
   if (isNonPrimitive(target)) {
     if (UNWRAP_TAG in target) {
@@ -298,18 +298,18 @@ function finalizeValue<T>(target: T): T {
   return target;
 }
 
-function getProperty<T>(
-  receiver: Derivable<T>,
+function getChild<T>(
+  tree: Tree<T>,
   target: T & object,
   key: NormalizedKey,
-): Derivable<unknown> {
-  let prop = receiver._properties?.get(key);
-  if (prop === undefined) {
-    prop = resolveProperty(receiver, target, key);
-    receiver._properties ??= new Map();
-    receiver._properties.set(key, prop);
+): Tree<unknown> {
+  let child = tree._children?.get(key);
+  if (child === undefined) {
+    child = resolveChild(tree, target, key);
+    tree._children ??= new Map();
+    tree._children.set(key, child);
   }
-  return prop;
+  return child;
 }
 
 function getPropertyDescriptor(
@@ -351,17 +351,17 @@ function normalizeKey(key: PropertyKey): NormalizedKey {
   return typeof key === 'number' ? key.toString() : key;
 }
 
-function resolveProperty<T>(
-  receiver: Derivable<T>,
+function resolveChild<T>(
+  tree: Tree<T>,
   target: T & object,
   key: NormalizedKey,
-): Derivable<unknown> {
+): Tree<unknown> {
   const descriptor = getPropertyDescriptor(target, key);
 
   if (descriptor === undefined) {
-    return new Derivable(
+    return new Tree(
       new Atom<unknown>(undefined),
-      receiver,
+      tree,
       key,
       FLAG_CONFIGURABLE_PROPERTY |
         FLAG_ENUMERABLE_PROPERTY |
@@ -374,10 +374,10 @@ function resolveProperty<T>(
   const flags = getPropertyFlags(descriptor);
 
   if (get !== undefined && set !== undefined) {
-    return new Derivable(
+    return new Tree(
       new Accessor(
         () => {
-          const { proxy, revoke } = draftTarget(receiver, target);
+          const { proxy, revoke } = createDraft(tree, target);
           try {
             return finalizeValue(get.call(proxy));
           } finally {
@@ -385,7 +385,7 @@ function resolveProperty<T>(
           }
         },
         (newValue) => {
-          const { proxy, revoke } = draftTarget(receiver, target);
+          const { proxy, revoke } = createDraft(tree, target);
           try {
             set.call(proxy, finalizeValue(newValue));
           } finally {
@@ -393,7 +393,7 @@ function resolveProperty<T>(
           }
         },
       ),
-      receiver,
+      tree,
       key,
       flags,
     );
@@ -401,25 +401,21 @@ function resolveProperty<T>(
 
   if (get !== undefined) {
     const dependencies: Signal<any>[] = [];
-    const { proxy, revoke } = draftTarget(
-      receiver,
-      target,
-      (receiver, target, key) => {
-        const prop = getProperty(receiver, target, key);
-        dependencies.push(prop._source);
-        return prop;
-      },
-    );
+    const { proxy, revoke } = createDraft(tree, target, (tree, target, key) => {
+      const child = getChild(tree, target, key);
+      dependencies.push(child._source);
+      return child;
+    });
     try {
       const initialResult = finalizeValue(get.call(proxy));
       const initialVersion = dependencies.reduce(
         (version, dependency) => version + dependency.version,
         0,
       );
-      return new Derivable(
+      return new Tree(
         new Computed(
           () => {
-            const { proxy, revoke } = draftTarget(receiver, target);
+            const { proxy, revoke } = createDraft(tree, target);
             try {
               return finalizeValue(get.call(proxy));
             } finally {
@@ -430,7 +426,7 @@ function resolveProperty<T>(
           initialResult,
           initialVersion,
         ),
-        receiver,
+        tree,
         key,
         flags,
       );
@@ -439,27 +435,27 @@ function resolveProperty<T>(
     }
   }
 
-  return new Derivable(new Atom(value), receiver, key, flags);
+  return new Tree(new Atom(value), tree, key, flags);
 }
 
-function setPendingValue<T>(receiver: Derivable<T>, newValue: T): void {
-  const { value: oldValue, version: oldVersion } = receiver._source;
+function setPendingValue<T>(tree: Tree<T>, newValue: T): void {
+  const { value: oldValue, version: oldVersion } = tree._source;
 
   // Intentionally throws a TypeError if signal is readonly (which has no
   // setter).
-  (receiver._source as WritableSignal<T>).value = newValue;
+  (tree._source as WritableSignal<T>).value = newValue;
 
-  if (receiver._source.version > oldVersion) {
+  if (tree._source.version > oldVersion) {
     for (
-      let owner = receiver._owner, reversePath = [receiver._key!];
-      owner !== null;
-      owner = owner._owner
+      let parent = tree._parent, reversePath = [tree._key!];
+      parent !== null;
+      parent = parent._parent
     ) {
-      if (owner._source instanceof WritableSignal) {
+      if (parent._source instanceof WritableSignal) {
         const level = reversePath.length;
-        owner._source.invalidate({
+        parent._source.invalidate({
           type: 'set',
-          source: receiver._source,
+          source: tree._source,
           get path() {
             return reversePath.slice(0, level).reverse();
           },
@@ -467,20 +463,20 @@ function setPendingValue<T>(receiver: Derivable<T>, newValue: T): void {
           newValue,
         });
       }
-      owner._flags |= FLAG_DIRTY_VALUE;
-      reversePath.push(owner._key!);
+      parent._flags |= FLAG_DIRTY_VALUE;
+      reversePath.push(parent._key!);
     }
   }
 
-  if (receiver._properties !== null) {
-    for (const prop of receiver._properties.values()) {
-      prop._owner = null;
+  if (tree._children !== null) {
+    for (const child of tree._children.values()) {
+      child._parent = null;
     }
-    receiver._properties.clear();
+    tree._children.clear();
   }
 
-  receiver._flags |= FLAG_PENDING_VALUE;
-  receiver._flags &= ~(FLAG_NEEDS_COMMIT | FLAG_DELETED_PROPERTY);
+  tree._flags |= FLAG_PENDING_VALUE;
+  tree._flags &= ~(FLAG_NEEDS_COMMIT | FLAG_DELETED_PROPERTY);
 }
 
 function shallowClone<T>(target: T): T {

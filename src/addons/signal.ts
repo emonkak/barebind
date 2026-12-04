@@ -1,4 +1,3 @@
-export { Derivable, unwrap } from './signal/derivable.js';
 export {
   Accessor,
   Atom,
@@ -9,3 +8,4 @@ export {
   type Unsubscribe,
   WritableSignal,
 } from './signal/signal.js';
+export { Tree, unwrap } from './signal/tree.js';

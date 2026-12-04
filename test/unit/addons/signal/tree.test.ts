@@ -1,20 +1,20 @@
 import { describe, expect, it, vi } from 'vitest';
-import { Derivable, Shallow } from '@/addons/signal/derivable.js';
+import { Shallow, Tree } from '@/addons/signal/tree.js';
 import { Signal, unwrap } from '@/addons/signal.js';
 
-describe('Derivable', () => {
+describe('Tree', () => {
   describe('static from()', () => {
-    it('creates a Derivable from a plain object', () => {
-      const state$ = Derivable.from({ count: 0 });
+    it('creates a Tree from a plain object', () => {
+      const state$ = Tree.from({ count: 0 });
       expect(state$.value).toStrictEqual({ count: 0 });
       expect(state$.version).toBe(0);
     });
 
-    it('creates a Derivable from a class instance', () => {
+    it('creates a Tree from a class instance', () => {
       class State {
         count = 0;
       }
-      const state$ = Derivable.from(new State());
+      const state$ = Tree.from(new State());
       expect(state$.value).toBeInstanceOf(State);
       expect(state$.value.count).toBe(0);
     });
@@ -23,17 +23,17 @@ describe('Derivable', () => {
   describe('get value()', () => {
     it('returns the initial state at first', () => {
       const intialState = {};
-      const state$ = Derivable.from(intialState);
+      const state$ = Tree.from(intialState);
       expect(state$.value).toBe(intialState);
     });
 
     it('returns the same reference if no changes were made', () => {
-      const state$ = Derivable.from({ count: 0 });
+      const state$ = Tree.from({ count: 0 });
       expect(state$.value).toBe(state$.value);
     });
 
     it('reflects pending property changes after reading', () => {
-      const state$ = Derivable.from({ count: 0 });
+      const state$ = Tree.from({ count: 0 });
       const count$ = state$.get('count');
       count$.value = 5;
       expect(state$.value).toStrictEqual({ count: 5 });
@@ -42,14 +42,14 @@ describe('Derivable', () => {
 
   describe('set value()', () => {
     it('replaces the entire value', () => {
-      const state$ = Derivable.from({ count: 0 });
+      const state$ = Tree.from({ count: 0 });
       const nextState = { count: 10 };
       state$.value = nextState;
       expect(state$.value).toBe(nextState);
     });
 
     it('notifies subscribers', () => {
-      const state$ = Derivable.from({ count: 0 });
+      const state$ = Tree.from({ count: 0 });
       const subscriber = vi.fn();
       state$.subscribe(subscriber);
       state$.value = { count: 1 };
@@ -64,7 +64,7 @@ describe('Derivable', () => {
     });
 
     it('propagates to ancestors when a deep property value changes', () => {
-      const state$ = Derivable.from({ nested: { value: 1 } });
+      const state$ = Tree.from({ nested: { value: 1 } });
       const subscriber = vi.fn();
       state$.subscribe(subscriber);
 
@@ -81,7 +81,7 @@ describe('Derivable', () => {
     });
 
     it('does not propagate to the parent when a deep property value is unchanged', () => {
-      const state$ = Derivable.from({ nested: { value: 1 } });
+      const state$ = Tree.from({ nested: { value: 1 } });
       const subscriber = vi.fn();
       state$.subscribe(subscriber);
       const version = state$.version;
@@ -96,12 +96,12 @@ describe('Derivable', () => {
 
   describe('get version()', () => {
     it('starts at 0', () => {
-      const state$ = Derivable.from({});
+      const state$ = Tree.from({});
       expect(state$.version).toBe(0);
     });
 
     it('increments on root value assignment', () => {
-      const state$ = Derivable.from({ count: 0 });
+      const state$ = Tree.from({ count: 0 });
       state$.value = { count: 1 };
       expect(state$.version).toBe(1);
       state$.value = { count: 2 };
@@ -109,13 +109,13 @@ describe('Derivable', () => {
     });
 
     it('increments on property assignment', () => {
-      const state$ = Derivable.from({ count: 0 });
+      const state$ = Tree.from({ count: 0 });
       state$.get('count').value = 5;
       expect(state$.version).toBe(1);
     });
 
     it('increments on property assignment in scope', () => {
-      const state$ = Derivable.from({ count: 0 });
+      const state$ = Tree.from({ count: 0 });
       state$.scope((state) => {
         state.count++;
       });
@@ -123,13 +123,13 @@ describe('Derivable', () => {
     });
 
     it('increments on property deletion', () => {
-      const state$ = Derivable.from({ a: 0, b: 1 } as Record<string, number>);
+      const state$ = Tree.from({ a: 0, b: 1 } as Record<string, number>);
       state$.get('a').delete();
       expect(state$.version).toBe(1);
     });
 
     it('increments on property deletion in scope', () => {
-      const state$ = Derivable.from({ a: 0, b: 1 } as Record<string, number>);
+      const state$ = Tree.from({ a: 0, b: 1 } as Record<string, number>);
       state$.scope((state) => {
         delete state['a'];
       });
@@ -138,37 +138,37 @@ describe('Derivable', () => {
   });
 
   describe('get()', () => {
-    it('returns a Derivable for a writable property', () => {
-      const state$ = Derivable.from({ value: 123 });
+    it('returns a Tree for a writable property', () => {
+      const state$ = Tree.from({ value: 123 });
       const value$ = state$.get('value');
       expect(value$.value).toBe(123);
     });
 
-    it('returns a Derivable for a read-only accessor', () => {
+    it('returns a Tree for a read-only accessor', () => {
       const State = {
         get value() {
           return 123;
         },
       };
-      const state$ = Derivable.from(State);
+      const state$ = Tree.from(State);
       const value$ = state$.get('value');
       expect(value$.value).toBe(123);
     });
 
-    it('returns a Derivable for a read-only accessor returning a reference to other property', () => {
+    it('returns a Tree for a read-only accessor returning a reference to other property', () => {
       const state = {
         internalCounter: { count: 0 },
         get counter(): { count: number } {
           return this.internalCounter;
         },
       };
-      const state$ = Derivable.from(state);
+      const state$ = Tree.from(state);
       const internalCounter$ = state$.get('internalCounter');
       const counter$ = state$.get('counter');
       expect(counter$.value).toStrictEqual(internalCounter$.value);
     });
 
-    it('returns a Derivable for a read-write accessor', () => {
+    it('returns a Tree for a read-write accessor', () => {
       const state = {
         internalValue: 123,
         get value(): number {
@@ -178,12 +178,12 @@ describe('Derivable', () => {
           this.internalValue = value;
         },
       };
-      const state$ = Derivable.from(state);
+      const state$ = Tree.from(state);
       const value$ = state$.get('value');
       expect(value$.value).toBe(123);
     });
 
-    it('returns a Derivable for a read-write accessor returning a reference to other property', () => {
+    it('returns a Tree for a read-write accessor returning a reference to other property', () => {
       const state = {
         internalCounter: { count: 0 },
         get counter(): { count: number } {
@@ -193,36 +193,36 @@ describe('Derivable', () => {
           this.internalCounter = counter;
         },
       };
-      const state$ = Derivable.from(state);
+      const state$ = Tree.from(state);
       const internalCounter$ = state$.get('internalCounter');
       const counter$ = state$.get('counter');
       expect(counter$.value).toBe(internalCounter$.value);
     });
 
-    it('returns a Derivable for an array index', () => {
-      const state$ = Derivable.from([1, 2, 3]);
+    it('returns a Tree for an array index', () => {
+      const state$ = Tree.from([1, 2, 3]);
       const item$ = state$.get(0);
       expect(item$.value).toBe(1);
     });
 
-    it('returns the same Derivable instance for the same property', () => {
-      const state$ = Derivable.from({ count: 0 });
+    it('returns the same Tree instance for the same property', () => {
+      const state$ = Tree.from({ count: 0 });
       const count$ = state$.get('count');
       expect(state$.get('count')).toBe(count$);
     });
 
     it('returns undefined for primitives', () => {
-      const state$ = Derivable.from(123);
+      const state$ = Tree.from(123);
       expect(state$.get('toString')).toBe(undefined);
     });
 
     it('returns undefined for missing keys', () => {
-      const state$ = Derivable.from({});
+      const state$ = Tree.from({});
       expect(state$.get('foo').value).toBe(undefined);
     });
 
     it('reflects mutations for a writable property', () => {
-      const state$ = Derivable.from({ count: 0 });
+      const state$ = Tree.from({ count: 0 });
       const count$ = state$.get('count');
       count$.value = 10;
       expect(state$.value).toStrictEqual({ count: 10 });
@@ -236,7 +236,7 @@ describe('Derivable', () => {
           return this.count * 2;
         },
       };
-      const state$ = Derivable.from(State);
+      const state$ = Tree.from(State);
       const count$ = state$.get('count');
       const doubledCount$ = state$.get('doubledCount');
       count$.value++;
@@ -251,7 +251,7 @@ describe('Derivable', () => {
           return { count: this.counter.count * 2 };
         },
       };
-      const state$ = Derivable.from(state);
+      const state$ = Tree.from(state);
       const count$ = state$.get('counter').get('count');
       const doubledCounter$ = state$.get('doubledCounter');
       const doubledCount$ = doubledCounter$.get('count');
@@ -274,7 +274,7 @@ describe('Derivable', () => {
           this.internalCount = count;
         },
       };
-      const state$ = Derivable.from(state);
+      const state$ = Tree.from(state);
       const count$ = state$.get('count');
       count$.value++;
       expect(state$.value).toStrictEqual({ internalCount: 1, count: 1 });
@@ -291,7 +291,7 @@ describe('Derivable', () => {
           this.internalCounter = counter;
         },
       };
-      const state$ = Derivable.from(state);
+      const state$ = Tree.from(state);
       const internalCounter$ = state$.get('internalCounter');
       const counter$ = state$.get('counter');
       internalCounter$.value = { count: 1 };
@@ -304,7 +304,7 @@ describe('Derivable', () => {
     });
 
     it('reflects mutations for an array', () => {
-      const state$ = Derivable.from([1, 2, 3]);
+      const state$ = Tree.from([1, 2, 3]);
       state$.get(0).value = 10;
       expect(state$.value).toStrictEqual([10, 2, 3]);
     });
@@ -316,7 +316,7 @@ describe('Derivable', () => {
           return this.internalCounter;
         },
       };
-      const state$ = Derivable.from(state);
+      const state$ = Tree.from(state);
       const internalCounter$ = state$.get('internalCounter');
       const counter$ = state$.get('counter');
       const count$ = internalCounter$.get('count');
@@ -335,7 +335,7 @@ describe('Derivable', () => {
           this._counter = counter;
         },
       };
-      const state$ = Derivable.from(state);
+      const state$ = Tree.from(state);
       const privateCounter$ = state$.get('_counter');
       const counter$ = state$.get('counter');
       counter$.value = { count: 1 };
@@ -343,7 +343,7 @@ describe('Derivable', () => {
     });
 
     it('ignores stale property mutations after property reassignment', () => {
-      const state$ = Derivable.from({ nested: { value: 0 } });
+      const state$ = Tree.from({ nested: { value: 0 } });
       const nested$ = state$.get('nested');
       const value$ = nested$.get('value');
       nested$.value = { value: 1 };
@@ -352,7 +352,7 @@ describe('Derivable', () => {
     });
 
     it('ignores stale property mutations after owner is set to null', () => {
-      const state$ = Derivable.from({ nested: { value: 0 } } as {
+      const state$ = Tree.from({ nested: { value: 0 } } as {
         nested: { value: number } | null;
       });
       const nested$ = state$.get('nested');
@@ -368,7 +368,7 @@ describe('Derivable', () => {
           return 1;
         }
       }
-      const state$ = Derivable.from(new State());
+      const state$ = Tree.from(new State());
       const id$ = state$.get('id');
       expect(() => {
         (id$ as any).value = 2;
@@ -378,19 +378,19 @@ describe('Derivable', () => {
 
   describe('delete()', () => {
     it('deletes a property of the owner', () => {
-      const state$ = Derivable.from({ a: 0, b: 1 } as Record<string, number>);
+      const state$ = Tree.from({ a: 0, b: 1 } as Record<string, number>);
       state$.get('a').delete();
       expect(state$.value).toStrictEqual({ b: 1 });
     });
 
     it('does nothing when the root owner is deleted', () => {
-      const state$ = Derivable.from({ a: 0, b: 1 } as Record<string, number>);
+      const state$ = Tree.from({ a: 0, b: 1 } as Record<string, number>);
       state$.delete();
       expect(state$.value).toStrictEqual({ a: 0, b: 1 });
     });
 
     it('notifies when a property is deleted', () => {
-      const state$ = Derivable.from({ a: 0, b: 1 } as Record<string, number>);
+      const state$ = Tree.from({ a: 0, b: 1 } as Record<string, number>);
       const subscriber = vi.fn();
       state$.subscribe(subscriber);
       state$.get('a').delete();
@@ -405,38 +405,38 @@ describe('Derivable', () => {
 
   describe('scope()', () => {
     it('returns the same primitive value of the state', () => {
-      const state$ = Derivable.from(123);
+      const state$ = Tree.from(123);
       const state = state$.scope((state) => state);
       expect(state).toBe(123);
     });
 
     it('returns the same primitive value for properties', () => {
-      const state$ = Derivable.from({ value: 123 });
+      const state$ = Tree.from({ value: 123 });
       const state = state$.scope((state) => state.value);
       expect(state).toBe(123);
     });
 
     it('returns a new primitive value when changed', () => {
-      const state$ = Derivable.from({ count: 0 });
+      const state$ = Tree.from({ count: 0 });
       const count = state$.scope((state) => ++state.count);
       expect(count).toBe(1);
     });
 
     it('returns the same object reference of the state', () => {
-      const state$ = Derivable.from({ value: 123 });
+      const state$ = Tree.from({ value: 123 });
       const state = state$.scope((state) => unwrap(state));
       expect(state).toBe(state$.value);
     });
 
     it('returns the same object reference for properties', () => {
-      const state$ = Derivable.from({ nested: { value: 123 } });
+      const state$ = Tree.from({ nested: { value: 123 } });
       const state = state$.scope((state) => unwrap(state.nested));
       expect(state).toBe(state$.value.nested);
     });
 
     it('returns a new object when the object is modified', () => {
       const initialState = { count: 0 };
-      const state$ = Derivable.from(initialState);
+      const state$ = Tree.from(initialState);
       const state = state$.scope((state) => {
         state.count++;
         return unwrap(state);
@@ -446,7 +446,7 @@ describe('Derivable', () => {
     });
 
     it('returns a computed value via getter', () => {
-      const state$ = Derivable.from({
+      const state$ = Tree.from({
         count: 0,
         get doubledCount() {
           return this.count * 2;
@@ -460,7 +460,7 @@ describe('Derivable', () => {
     });
 
     it('returns a computed value via getter returning object', () => {
-      const state$ = Derivable.from({
+      const state$ = Tree.from({
         counter: { count: 0 },
         get doubledCounter() {
           return { count: this.counter.count * 2 };
@@ -474,13 +474,13 @@ describe('Derivable', () => {
     });
 
     it('returns object keys via proxy', () => {
-      const state$ = Derivable.from({ a: 0, b: 1 });
+      const state$ = Tree.from({ a: 0, b: 1 });
       const keys = state$.scope((state) => Object.keys(state));
       expect(keys).toStrictEqual(['a', 'b']);
     });
 
     it('returns array keys via proxy', () => {
-      const state$ = Derivable.from([] as number[]);
+      const state$ = Tree.from([] as number[]);
       state$.get(0).value = 0;
       state$.get(1).value = 2;
       const keys = state$.scope((state) => Object.keys(state));
@@ -494,7 +494,7 @@ describe('Derivable', () => {
           this.count++;
         }
       }
-      const state$ = Derivable.from(new Counter());
+      const state$ = Tree.from(new Counter());
       state$.scope((state) => {
         state.increment();
       });
@@ -502,7 +502,7 @@ describe('Derivable', () => {
     });
 
     it('mutates an array', () => {
-      const state$ = Derivable.from([] as number[]);
+      const state$ = Tree.from([] as number[]);
       state$.scope((state) => {
         state.push(0);
         state.push(1);
@@ -513,7 +513,7 @@ describe('Derivable', () => {
     });
 
     it('filters a primitive array', () => {
-      const state$ = Derivable.from({ items: [0, 1, 2, 3] });
+      const state$ = Tree.from({ items: [0, 1, 2, 3] });
       state$.scope((state) => {
         state.items = state.items.filter((n) => n % 2 === 0);
       });
@@ -521,7 +521,7 @@ describe('Derivable', () => {
     });
 
     it('filters an object array', () => {
-      const state$ = Derivable.from({
+      const state$ = Tree.from({
         items: [{ value: 0 }, { value: 1 }, { value: 2 }, { value: 3 }],
       });
       state$.scope((state) => {
@@ -533,7 +533,7 @@ describe('Derivable', () => {
     });
 
     it('adds a dynamic property', () => {
-      const state$ = Derivable.from({} as Record<string, number>);
+      const state$ = Tree.from({} as Record<string, number>);
       state$.scope((state) => {
         state['a'] = 0;
         state['b'] = 1;
@@ -549,7 +549,7 @@ describe('Derivable', () => {
     });
 
     it('deletes a property', () => {
-      const state$ = Derivable.from({ a: 0, b: 1 } as Record<string, number>);
+      const state$ = Tree.from({ a: 0, b: 1 } as Record<string, number>);
       state$.scope((state) => {
         delete state['a'];
         expect(state['a']).toBe(undefined);
@@ -564,7 +564,7 @@ describe('Derivable', () => {
     });
 
     it('resets a deleted property', () => {
-      const state$ = Derivable.from({ a: 0 } as Record<string, number>);
+      const state$ = Tree.from({ a: 0 } as Record<string, number>);
       state$.scope((state) => {
         delete state['a'];
         state['a'] = 1;
@@ -573,7 +573,7 @@ describe('Derivable', () => {
     });
 
     it('revokes the proxy after call', () => {
-      const state$ = Derivable.from({});
+      const state$ = Tree.from({});
       const state = state$.scope((state) => state);
       expect(() => Object.getPrototypeOf(state)).toThrow(
         "Cannot perform 'getPrototypeOf' on a proxy that has been revoked",
@@ -581,7 +581,7 @@ describe('Derivable', () => {
     });
 
     it('revokes the nested proxy after call', () => {
-      const state$ = Derivable.from({ nested: {} });
+      const state$ = Tree.from({ nested: {} });
       const nested = state$.scope((state) => state.nested);
       expect(() => Object.getPrototypeOf(nested)).toThrow(
         "Cannot perform 'getPrototypeOf' on a proxy that has been revoked",
@@ -589,7 +589,7 @@ describe('Derivable', () => {
     });
 
     it('throws when trying to set a read-only property', () => {
-      const state$ = Derivable.from({
+      const state$ = Tree.from({
         count: 0,
         get doubledCount() {
           return this.count * 2;
@@ -605,7 +605,7 @@ describe('Derivable', () => {
     });
 
     it('throws when trying to set a frozen property', () => {
-      const state$ = Derivable.from(Object.freeze({ count: 0 }));
+      const state$ = Tree.from(Object.freeze({ count: 0 }));
       expect(() =>
         state$.scope((state: any) => {
           state.count++;
@@ -614,7 +614,7 @@ describe('Derivable', () => {
     });
 
     it('throws when trying to delete a frozen property', () => {
-      const state$ = Derivable.from(Object.freeze({ count: 0 }));
+      const state$ = Tree.from(Object.freeze({ count: 0 }));
       expect(() =>
         state$.scope((state: any) => {
           delete state.count;
@@ -627,14 +627,14 @@ describe('Derivable', () => {
 
   describe('asShallow()', () => {
     it('returns a Shallow', () => {
-      const state$ = Derivable.from({ count: 0 });
+      const state$ = Tree.from({ count: 0 });
       expect(state$.asShallow()).toBeInstanceOf(Shallow);
     });
   });
 
   describe('subscribe()', () => {
     it('notifies on root value change', () => {
-      const state$ = Derivable.from({ count: 0 });
+      const state$ = Tree.from({ count: 0 });
       const subscriber = vi.fn();
       state$.subscribe(subscriber);
       state$.value = { count: 1 };
@@ -650,7 +650,7 @@ describe('Derivable', () => {
     });
 
     it('notifies on property change', () => {
-      const state$ = Derivable.from({ items: [{ id: 1 }] });
+      const state$ = Tree.from({ items: [{ id: 1 }] });
       const subscriber = vi.fn();
       state$.subscribe(subscriber);
       const item$ = state$.get('items').get(0);
@@ -667,7 +667,7 @@ describe('Derivable', () => {
     });
 
     it('notifies on nested property change', () => {
-      const state$ = Derivable.from({ nested: { value: 1 } });
+      const state$ = Tree.from({ nested: { value: 1 } });
       const subscriber = vi.fn();
       state$.subscribe(subscriber);
       state$.get('nested').subscribe(subscriber);
@@ -699,7 +699,7 @@ describe('Derivable', () => {
     });
 
     it('notifies when nested property is deleted', () => {
-      const state$ = Derivable.from({
+      const state$ = Tree.from({
         nested: { a: 1, b: 2 } as Record<string, number>,
       });
       const subscriber = vi.fn();
@@ -723,7 +723,7 @@ describe('Derivable', () => {
     });
 
     it('does not invoke unsubscribed subscriber', () => {
-      const state$ = Derivable.from({ count: 0 });
+      const state$ = Tree.from({ count: 0 });
       const subscriber = vi.fn();
       const unsubscribe = state$.subscribe(subscriber);
       unsubscribe();
@@ -738,7 +738,7 @@ describe('Shallow', () => {
   describe('get value()', () => {
     it('returns the current value without commit', () => {
       const initialState = { count: 0 };
-      const state$ = Derivable.from(initialState);
+      const state$ = Tree.from(initialState);
       const shallow$ = state$.asShallow();
       state$.get('count').value = 5;
       expect(shallow$.value).toBe(initialState);
@@ -748,7 +748,7 @@ describe('Shallow', () => {
     });
 
     it('returns the assigned value without cloning', () => {
-      const state$ = Derivable.from({ count: 0 });
+      const state$ = Tree.from({ count: 0 });
       const nextState = { count: 10 };
       state$.value = nextState;
       expect(state$.asShallow().value).toBe(nextState);
@@ -757,7 +757,7 @@ describe('Shallow', () => {
 
   describe('get version()', () => {
     it('delegates to the underlying signal', () => {
-      const state$ = Derivable.from({ count: 0 });
+      const state$ = Tree.from({ count: 0 });
       const shallow$ = state$.asShallow();
       expect(shallow$.version).toBe(0);
       state$.value = { count: 1 };
@@ -769,7 +769,7 @@ describe('Shallow', () => {
 
   describe('subscribe()', () => {
     it('notifies on root value assignment', () => {
-      const state$ = Derivable.from({ count: 0 });
+      const state$ = Tree.from({ count: 0 });
       const subscriber = vi.fn();
       state$.asShallow().subscribe(subscriber);
       state$.value = { count: 1 };
@@ -784,7 +784,7 @@ describe('Shallow', () => {
     });
 
     it('does not notify on nested property changes', () => {
-      const state$ = Derivable.from({ nested: { value: 1 } });
+      const state$ = Tree.from({ nested: { value: 1 } });
       const subscriber = vi.fn();
       state$.asShallow().subscribe(subscriber);
       state$.get('nested').get('value').value = 2;
@@ -792,7 +792,7 @@ describe('Shallow', () => {
     });
 
     it('does not notify after unsubscribing', () => {
-      const state$ = Derivable.from({ count: 0 });
+      const state$ = Tree.from({ count: 0 });
       const subscriber = vi.fn();
       const unsubscribe = state$.asShallow().subscribe(subscriber);
       unsubscribe();
