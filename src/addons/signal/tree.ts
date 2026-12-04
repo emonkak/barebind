@@ -1,7 +1,7 @@
+import { Accessor } from './accessor.js';
+import { Atom } from './atom.js';
+import { Derived } from './derived.js';
 import {
-  Accessor,
-  Atom,
-  Derived,
   Signal,
   type Subscriber,
   type Unsubscribe,

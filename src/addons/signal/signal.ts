@@ -35,10 +35,6 @@ export type Subscriber = (event: InvalidateEvent) => void;
 
 export type Unsubscribe = () => void;
 
-export type UnwrapSignals<T> = {
-  [K in keyof T]: T[K] extends Signal<infer V> ? V : never;
-};
-
 const SignalObserver = createComponent(function SignalObserver({
   signal,
 }: {
@@ -130,100 +126,4 @@ export abstract class WritableSignal<T> extends Signal<T> {
   abstract read(): T;
 
   abstract write(value: T): void;
-}
-
-export class Accessor<T> extends WritableSignal<T> {
-  private readonly _getter: () => T;
-  private readonly _setter: (value: T) => void;
-
-  constructor(getter: () => T, setter: (value: T) => void) {
-    super();
-    this._getter = getter;
-    this._setter = setter;
-  }
-
-  read(): T {
-    const get = this._getter;
-    return get();
-  }
-
-  write(value: T): void {
-    const set = this._setter;
-    set(value);
-  }
-}
-
-export class Atom<T> extends WritableSignal<T> {
-  private _value: T;
-
-  constructor(initialValue: T) {
-    super();
-    this._value = initialValue;
-  }
-
-  read(): T {
-    return this._value;
-  }
-
-  write(value: T): void {
-    this._value = value;
-  }
-}
-
-export class Derived<
-  TResult,
-  const TDependencies extends readonly Signal<any>[] = Signal<any>[],
-> extends Signal<TResult> {
-  private readonly _derivation: (
-    ...signals: UnwrapSignals<TDependencies>
-  ) => TResult;
-  private readonly _dependencies: TDependencies;
-  private _memoizedResult: TResult | null;
-  private _memoizedVersion;
-
-  constructor(
-    derivation: (...values: UnwrapSignals<TDependencies>) => TResult,
-    dependencies: TDependencies,
-    initialResult: TResult | null = null,
-    initialVersion = -1, // -1 indicates an uninitialized signal.
-  ) {
-    super();
-    this._derivation = derivation;
-    this._dependencies = dependencies;
-    this._memoizedResult = initialResult;
-    this._memoizedVersion = initialVersion;
-  }
-
-  get value(): TResult {
-    const currentVersion = this.version;
-    if (this._memoizedVersion < currentVersion) {
-      const derivation = this._derivation;
-      this._memoizedResult = derivation(
-        ...(this._dependencies.map(
-          (dependency) => dependency.value,
-        ) as UnwrapSignals<TDependencies>),
-      );
-      this._memoizedVersion = currentVersion;
-    }
-    return this._memoizedResult!;
-  }
-
-  get version(): number {
-    let version = 0;
-    for (const dependency of this._dependencies) {
-      version += dependency.version;
-    }
-    return version;
-  }
-
-  subscribe(subscriber: Subscriber): Unsubscribe {
-    const subscriptions = this._dependencies.map((dependency) =>
-      dependency.subscribe(subscriber),
-    );
-    return () => {
-      for (const subscription of subscriptions) {
-        subscription();
-      }
-    };
-  }
 }

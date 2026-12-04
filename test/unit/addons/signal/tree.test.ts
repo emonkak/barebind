@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
-import { Shallow, Tree } from '@/addons/signal/tree.js';
-import { Signal, unwrap } from '@/addons/signal.js';
+import { Signal } from '@/addons/signal/signal.js';
+import { Shallow, Tree, unwrap } from '@/addons/signal/tree.js';
 
 describe('Tree', () => {
   describe('static from()', () => {
