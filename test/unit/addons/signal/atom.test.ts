@@ -21,7 +21,6 @@ describe('Atom', () => {
     it('increments the version and then notifies callbacks', () => {
       const atom = new Atom('a');
       const event: InvalidationEvent = {
-        type: 'set',
         source: atom as Signal<unknown>,
         path: [],
         oldValue: 'b',
@@ -63,7 +62,6 @@ describe('Atom', () => {
       atom.value = 'b';
       expect(callback).toHaveBeenCalledTimes(1);
       expect(callback).toHaveBeenLastCalledWith({
-        type: 'set',
         source: atom,
         path: [],
         oldValue: 'a',

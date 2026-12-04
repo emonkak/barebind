@@ -13,24 +13,11 @@ import { LinkedList } from './linked-list.js';
 
 export type InvalidationCallback = (event: InvalidationEvent) => void;
 
-export type InvalidationEvent<T = unknown> =
-  | InvalidationEvent.DeleteEvent<T>
-  | InvalidationEvent.SetEvent<T>;
-
-export namespace InvalidationEvent {
-  export interface DeleteEvent<T = unknown> {
-    readonly type: 'delete';
-    readonly source: Signal<T>;
-    readonly path: PropertyKey[];
-  }
-
-  export interface SetEvent<T = unknown> {
-    readonly type: 'set';
-    readonly source: Signal<T>;
-    readonly path: PropertyKey[];
-    readonly oldValue: T;
-    readonly newValue: T;
-  }
+export interface InvalidationEvent {
+  readonly source: Signal<unknown>;
+  readonly path: PropertyKey[];
+  readonly oldValue?: unknown;
+  readonly newValue?: unknown;
 }
 
 export type Unsubscribe = () => void;
@@ -96,7 +83,6 @@ export abstract class WritableSignal<T> extends Signal<T> {
     if (!is(oldValue, newValue)) {
       this.write(newValue);
       this.invalidate({
-        type: 'set',
         source: this,
         path: [],
         oldValue,
@@ -109,10 +95,10 @@ export abstract class WritableSignal<T> extends Signal<T> {
     return this._version;
   }
 
-  invalidate<T>(event: InvalidationEvent<T>): void {
+  invalidate(event: InvalidationEvent): void {
     this._version++;
     for (const callback of this._callbacks) {
-      callback(event as InvalidationEvent<unknown>);
+      callback(event as InvalidationEvent);
     }
   }
 

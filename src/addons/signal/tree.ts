@@ -269,7 +269,6 @@ function deleteChild<T>(tree: Tree<T>): void {
     if (parent._source instanceof WritableSignal) {
       const level = reversePath.length;
       parent._source.invalidate({
-        type: 'delete',
         source: tree._source,
         get path() {
           return reversePath.slice(0, level).reverse();
@@ -454,7 +453,6 @@ function setPendingValue<T>(tree: Tree<T>, newValue: T): void {
       if (parent._source instanceof WritableSignal) {
         const level = reversePath.length;
         parent._source.invalidate({
-          type: 'set',
           source: tree._source,
           get path() {
             return reversePath.slice(0, level).reverse();

@@ -55,7 +55,6 @@ describe('Tree', () => {
       state$.value = { count: 1 };
       expect(callback).toHaveBeenCalledOnce();
       expect(callback).toHaveBeenLastCalledWith({
-        type: 'set',
         source: expect.any(Signal),
         path: [],
         oldValue: { count: 0 },
@@ -72,7 +71,6 @@ describe('Tree', () => {
 
       expect(callback).toHaveBeenCalledOnce();
       expect(callback).toHaveBeenCalledWith({
-        type: 'set',
         source: expect.any(Signal),
         path: ['nested', 'value'],
         oldValue: 1,
@@ -396,7 +394,6 @@ describe('Tree', () => {
       state$.get('a').delete();
       expect(callback).toHaveBeenCalledOnce();
       expect(callback).toHaveBeenCalledWith({
-        type: 'delete',
         source: expect.any(Signal),
         path: ['a'],
       });
@@ -641,7 +638,6 @@ describe('Tree', () => {
 
       expect(callback).toHaveBeenCalledOnce();
       expect(callback).toHaveBeenCalledWith({
-        type: 'set',
         source: expect.any(Signal),
         path: [],
         oldValue: { count: 0 },
@@ -658,7 +654,6 @@ describe('Tree', () => {
 
       expect(callback).toHaveBeenCalledOnce();
       expect(callback).toHaveBeenCalledWith({
-        type: 'set',
         source: expect.any(Signal),
         path: ['items', '0', 'id'],
         oldValue: 1,
@@ -676,21 +671,18 @@ describe('Tree', () => {
 
       expect(callback).toHaveBeenCalledTimes(3);
       expect(callback).toHaveBeenNthCalledWith(1, {
-        type: 'set',
         source: expect.any(Signal),
         path: [],
         oldValue: 1,
         newValue: 2,
       });
       expect(callback).toHaveBeenNthCalledWith(2, {
-        type: 'set',
         source: expect.any(Signal),
         path: ['value'],
         oldValue: 1,
         newValue: 2,
       });
       expect(callback).toHaveBeenNthCalledWith(3, {
-        type: 'set',
         source: expect.any(Signal),
         path: ['nested', 'value'],
         oldValue: 1,
@@ -711,12 +703,10 @@ describe('Tree', () => {
 
       expect(callback).toHaveBeenCalledTimes(2);
       expect(callback).toHaveBeenNthCalledWith(1, {
-        type: 'delete',
         source: expect.any(Signal),
         path: ['a'],
       });
       expect(callback).toHaveBeenNthCalledWith(2, {
-        type: 'delete',
         source: expect.any(Signal),
         path: ['nested', 'a'],
       });
@@ -775,7 +765,6 @@ describe('Shallow', () => {
       state$.value = { count: 1 };
       expect(callback).toHaveBeenCalledOnce();
       expect(callback).toHaveBeenCalledWith({
-        type: 'set',
         source: expect.any(Signal),
         path: [],
         oldValue: { count: 0 },
