@@ -6,13 +6,7 @@ import {
   Runtime,
   step,
 } from 'barebind';
-import {
-  Atom,
-  Computed,
-  LocalAtom,
-  LocalComputed,
-  type Signal,
-} from 'barebind/addons/signal';
+import { Atom, Computed, type Signal } from 'barebind/addons/signal';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 describe('Signal addon', () => {
@@ -180,49 +174,5 @@ describe('Signal addon', () => {
     a$.value = 99;
     await Promise.resolve();
     expect(container.innerHTML).toBe('');
-  });
-
-  it('mutates a local Atom and re-renders', async () => {
-    let a$!: Atom<number>;
-
-    const App = createComponent(function App() {
-      a$ = this.use(LocalAtom(0));
-      return html`<div>${a$}</div>`;
-    });
-
-    await root.render(App({})).finished;
-    expect(container.innerHTML).toBe('<div>0</div>');
-
-    a$.value = 42;
-    await Promise.resolve();
-    await step(runtime);
-    expect(container.innerHTML).toBe('<div>42</div>');
-  });
-
-  it('creates a local Computed that updates when dependencies change', async () => {
-    let a$!: Atom<number>;
-    let b$!: Atom<number>;
-
-    const App = createComponent(function App() {
-      a$ = this.use(LocalAtom(1));
-      b$ = this.use(LocalAtom(2));
-      const sum = this.use(
-        LocalComputed(() => a$!.value + b$!.value, [a$!, b$!]),
-      );
-      return html`<div>${sum}</div>`;
-    });
-
-    await root.render(App({})).finished;
-    expect(container.innerHTML).toBe('<div>3</div>');
-
-    a$.value = 10;
-    await Promise.resolve();
-    await step(runtime);
-    expect(container.innerHTML).toBe('<div>12</div>');
-
-    b$.value = 20;
-    await Promise.resolve();
-    await step(runtime);
-    expect(container.innerHTML).toBe('<div>30</div>');
   });
 });

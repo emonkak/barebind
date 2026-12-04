@@ -1,9 +1,5 @@
 export { Derivable, unwrap } from './signal/derivable.js';
 export {
-  LocalAtom,
-  LocalComputed,
-} from './signal/hooks.js';
-export {
   Accessor,
   Atom,
   Computed,
