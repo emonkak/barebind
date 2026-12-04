@@ -1,6 +1,6 @@
 import { Accessor } from './accessor.js';
 import { Atom } from './atom.js';
-import { Derived } from './derived.js';
+import { Computed } from './computed.js';
 import {
   type InvalidationCallback,
   Signal,
@@ -399,39 +399,27 @@ function resolveChild<T>(
   }
 
   if (get !== undefined) {
-    const dependencies: Signal<any>[] = [];
-    const { proxy, revoke } = createDraft(tree, target, (tree, target, key) => {
-      const child = getChild(tree, target, key);
-      dependencies.push(child._source);
-      return child;
-    });
-    try {
-      const initialResult = finalizeValue(get.call(proxy));
-      const initialVersion = dependencies.reduce(
-        (version, dependency) => version + dependency.version,
-        0,
-      );
-      return new Tree(
-        new Derived(
-          () => {
-            const { proxy, revoke } = createDraft(tree, target);
-            try {
-              return finalizeValue(get.call(proxy));
-            } finally {
-              revoke();
-            }
+    return new Tree(
+      new Computed((track) => {
+        const { proxy, revoke } = createDraft(
+          tree,
+          target,
+          (tree, target, key) => {
+            const child = getChild(tree, target, key);
+            track(child._source);
+            return child;
           },
-          dependencies,
-          initialResult,
-          initialVersion,
-        ),
-        tree,
-        key,
-        flags,
-      );
-    } finally {
-      revoke();
-    }
+        );
+        try {
+          return finalizeValue(get.call(proxy));
+        } finally {
+          revoke();
+        }
+      }),
+      tree,
+      key,
+      flags,
+    );
   }
 
   return new Tree(new Atom(value), tree, key, flags);

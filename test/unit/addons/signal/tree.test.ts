@@ -350,6 +350,38 @@ describe('Tree', () => {
       expect(counter$.value).toStrictEqual(privateCounter$.value);
     });
 
+    it('reflects mutations for a read-only accessor with conditional dependencies', () => {
+      const state = {
+        condition: true,
+        primaryCount: 0,
+        secondaryCount: 10,
+        get count() {
+          return this.condition ? this.primaryCount : this.secondaryCount;
+        },
+      };
+      const state$ = Tree.from(state);
+      const condition$ = state$.get('condition');
+      const primaryCount$ = state$.get('primaryCount');
+      const secondaryCount$ = state$.get('secondaryCount');
+      const count$ = state$.get('count');
+      let version = count$.version;
+
+      condition$.value = false;
+      secondaryCount$.value++;
+      expect(count$.value).toBe(11);
+      expect(count$.version).toBeGreaterThan(version);
+
+      version = count$.version;
+      primaryCount$.value++;
+      expect(count$.value).toStrictEqual(11);
+      expect(count$.version).toBe(version);
+
+      version = count$.version;
+      secondaryCount$.value++;
+      expect(count$.value).toStrictEqual(12);
+      expect(count$.version).toBeGreaterThan(version);
+    });
+
     it('ignores stale property mutations after property reassignment', () => {
       const state$ = Tree.from({ nested: { value: 0 } });
       const nested$ = state$.get('nested');
