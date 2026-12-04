@@ -1,8 +1,9 @@
 import { describe, expect, it, vi } from 'vitest';
 import { Accessor } from '@/addons/signal/accessor.js';
+import { globalVersion } from '@/addons/signal/signal.js';
 
 describe('Accessor', () => {
-  describe('value', () => {
+  describe('get value()', () => {
     it('returns the value from the getter', () => {
       let value = 'a';
       const accessor = new Accessor(
@@ -25,13 +26,12 @@ describe('Accessor', () => {
           value = newValue;
         },
       );
-
-      expect(accessor.version).toBe(0);
+      const version = accessor.version;
 
       accessor.value = 'b';
 
       expect(accessor.value).toBe('b');
-      expect(accessor.version).toBe(1);
+      expect(accessor.version).toBeGreaterThan(version);
     });
 
     it('calls the setter function', () => {
@@ -56,10 +56,24 @@ describe('Accessor', () => {
           value = newValue;
         },
       );
+      const version = accessor.version;
 
       accessor.value = 'a';
 
-      expect(accessor.version).toBe(0);
+      expect(accessor.version).toBe(version);
+    });
+  });
+
+  describe('get version()', () => {
+    it('starts the global version at first', () => {
+      let value = 'a';
+      const accessor = new Accessor(
+        () => value,
+        (newValue) => {
+          value = newValue;
+        },
+      );
+      expect(accessor.version).toBe(globalVersion);
     });
   });
 

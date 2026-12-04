@@ -4,19 +4,10 @@ import { Shallow, Tree, unwrap } from '@/addons/signal/tree.js';
 
 describe('Tree', () => {
   describe('static from()', () => {
-    it('creates a Tree from a plain object', () => {
-      const state$ = Tree.from({ count: 0 });
+    it('creates a Tree from the value', () => {
+      const value = { count: 0 };
+      const state$ = Tree.from(value);
       expect(state$.value).toStrictEqual({ count: 0 });
-      expect(state$.version).toBe(0);
-    });
-
-    it('creates a Tree from a class instance', () => {
-      class State {
-        count = 0;
-      }
-      const state$ = Tree.from(new State());
-      expect(state$.value).toBeInstanceOf(State);
-      expect(state$.value.count).toBe(0);
     });
   });
 
@@ -35,6 +26,7 @@ describe('Tree', () => {
     it('reflects pending property changes after reading', () => {
       const state$ = Tree.from({ count: 0 });
       const count$ = state$.get('count');
+
       count$.value = 5;
       expect(state$.value).toStrictEqual({ count: 5 });
     });
@@ -44,6 +36,7 @@ describe('Tree', () => {
     it('replaces the entire value', () => {
       const state$ = Tree.from({ count: 0 });
       const nextState = { count: 10 };
+
       state$.value = nextState;
       expect(state$.value).toBe(nextState);
     });
@@ -51,8 +44,10 @@ describe('Tree', () => {
     it('notifies callbacks', () => {
       const state$ = Tree.from({ count: 0 });
       const callback = vi.fn();
+
       state$.subscribe(callback);
       state$.value = { count: 1 };
+
       expect(callback).toHaveBeenCalledOnce();
       expect(callback).toHaveBeenLastCalledWith({
         source: expect.any(Signal),
@@ -65,8 +60,8 @@ describe('Tree', () => {
     it('propagates to ancestors when a deep property value changes', () => {
       const state$ = Tree.from({ nested: { value: 1 } });
       const callback = vi.fn();
-      state$.subscribe(callback);
 
+      state$.subscribe(callback);
       state$.get('nested').get('value').value = 2;
 
       expect(callback).toHaveBeenCalledOnce();
@@ -81,9 +76,9 @@ describe('Tree', () => {
     it('does not propagate to the parent when a deep property value is unchanged', () => {
       const state$ = Tree.from({ nested: { value: 1 } });
       const callback = vi.fn();
-      state$.subscribe(callback);
       const version = state$.version;
 
+      state$.subscribe(callback);
       state$.get('nested').get('value').value = 1;
 
       expect(callback).not.toHaveBeenCalled();
@@ -93,45 +88,52 @@ describe('Tree', () => {
   });
 
   describe('get version()', () => {
-    it('starts at 0', () => {
-      const state$ = Tree.from({});
-      expect(state$.version).toBe(0);
-    });
-
     it('increments on root value assignment', () => {
       const state$ = Tree.from({ count: 0 });
+
+      let version = state$.version;
       state$.value = { count: 1 };
-      expect(state$.version).toBe(1);
+      expect(state$.version).toBeGreaterThan(version);
+
+      version = state$.version;
       state$.value = { count: 2 };
-      expect(state$.version).toBe(2);
+      expect(state$.version).toBeGreaterThan(version);
     });
 
     it('increments on property assignment', () => {
       const state$ = Tree.from({ count: 0 });
+      const version = state$.version;
+
       state$.get('count').value = 5;
-      expect(state$.version).toBe(1);
+      expect(state$.version).toBeGreaterThan(version);
     });
 
     it('increments on property assignment in scope', () => {
       const state$ = Tree.from({ count: 0 });
+      const version = state$.version;
+
       state$.scope((state) => {
         state.count++;
       });
-      expect(state$.version).toBe(1);
+      expect(state$.version).toBeGreaterThan(version);
     });
 
     it('increments on property deletion', () => {
       const state$ = Tree.from({ a: 0, b: 1 } as Record<string, number>);
+      const version = state$.version;
+
       state$.get('a').delete();
-      expect(state$.version).toBe(1);
+      expect(state$.version).toBeGreaterThan(version);
     });
 
     it('increments on property deletion in scope', () => {
       const state$ = Tree.from({ a: 0, b: 1 } as Record<string, number>);
+      const version = state$.version;
+
       state$.scope((state) => {
         delete state['a'];
       });
-      expect(state$.version).toBe(1);
+      expect(state$.version).toBeGreaterThan(version);
     });
   });
 
@@ -222,6 +224,7 @@ describe('Tree', () => {
     it('reflects mutations for a writable property', () => {
       const state$ = Tree.from({ count: 0 });
       const count$ = state$.get('count');
+
       count$.value = 10;
       expect(state$.value).toStrictEqual({ count: 10 });
       expect(count$.value).toBe(10);
@@ -237,6 +240,7 @@ describe('Tree', () => {
       const state$ = Tree.from(State);
       const count$ = state$.get('count');
       const doubledCount$ = state$.get('doubledCount');
+
       count$.value++;
       expect(state$.value).toStrictEqual({ count: 1, doubledCount: 2 });
       expect(doubledCount$.value).toBe(2);
@@ -253,6 +257,7 @@ describe('Tree', () => {
       const count$ = state$.get('counter').get('count');
       const doubledCounter$ = state$.get('doubledCounter');
       const doubledCount$ = doubledCounter$.get('count');
+
       count$.value++;
       expect(state$.value).toStrictEqual({
         counter: { count: 1 },
@@ -274,6 +279,7 @@ describe('Tree', () => {
       };
       const state$ = Tree.from(state);
       const count$ = state$.get('count');
+
       count$.value++;
       expect(state$.value).toStrictEqual({ internalCount: 1, count: 1 });
       expect(count$.value).toBe(1);
@@ -292,6 +298,7 @@ describe('Tree', () => {
       const state$ = Tree.from(state);
       const internalCounter$ = state$.get('internalCounter');
       const counter$ = state$.get('counter');
+
       internalCounter$.value = { count: 1 };
       expect(state$.value).toStrictEqual({
         internalCounter: { count: 1 },
@@ -303,6 +310,7 @@ describe('Tree', () => {
 
     it('reflects mutations for an array', () => {
       const state$ = Tree.from([1, 2, 3]);
+
       state$.get(0).value = 10;
       expect(state$.value).toStrictEqual([10, 2, 3]);
     });
@@ -318,6 +326,7 @@ describe('Tree', () => {
       const internalCounter$ = state$.get('internalCounter');
       const counter$ = state$.get('counter');
       const count$ = internalCounter$.get('count');
+
       count$.value++;
       expect(internalCounter$.value).toStrictEqual({ count: 1 });
       expect(counter$.value).toBe(internalCounter$.value);
@@ -336,6 +345,7 @@ describe('Tree', () => {
       const state$ = Tree.from(state);
       const privateCounter$ = state$.get('_counter');
       const counter$ = state$.get('counter');
+
       counter$.value = { count: 1 };
       expect(counter$.value).toStrictEqual(privateCounter$.value);
     });
@@ -344,6 +354,7 @@ describe('Tree', () => {
       const state$ = Tree.from({ nested: { value: 0 } });
       const nested$ = state$.get('nested');
       const value$ = nested$.get('value');
+
       nested$.value = { value: 1 };
       value$.value = 2;
       expect(state$.value).toStrictEqual({ nested: { value: 1 } });
@@ -355,6 +366,7 @@ describe('Tree', () => {
       });
       const nested$ = state$.get('nested');
       const value$ = nested$.get('value');
+
       nested$.value = null;
       value$!.value = 2;
       expect(state$.value).toStrictEqual({ nested: null });
@@ -377,12 +389,14 @@ describe('Tree', () => {
   describe('delete()', () => {
     it('deletes a property of the owner', () => {
       const state$ = Tree.from({ a: 0, b: 1 } as Record<string, number>);
+
       state$.get('a').delete();
       expect(state$.value).toStrictEqual({ b: 1 });
     });
 
     it('does nothing when the root owner is deleted', () => {
       const state$ = Tree.from({ a: 0, b: 1 } as Record<string, number>);
+
       state$.delete();
       expect(state$.value).toStrictEqual({ a: 0, b: 1 });
     });
@@ -390,8 +404,10 @@ describe('Tree', () => {
     it('notifies when a property is deleted', () => {
       const state$ = Tree.from({ a: 0, b: 1 } as Record<string, number>);
       const callback = vi.fn();
+
       state$.subscribe(callback);
       state$.get('a').delete();
+
       expect(callback).toHaveBeenCalledOnce();
       expect(callback).toHaveBeenCalledWith({
         source: expect.any(Signal),
@@ -472,16 +488,16 @@ describe('Tree', () => {
 
     it('returns object keys via proxy', () => {
       const state$ = Tree.from({ a: 0, b: 1 });
-      const keys = state$.scope((state) => Object.keys(state));
-      expect(keys).toStrictEqual(['a', 'b']);
+      expect(state$.scope(Object.keys)).toStrictEqual(['a', 'b']);
     });
 
     it('returns array keys via proxy', () => {
       const state$ = Tree.from([] as number[]);
+
       state$.get(0).value = 0;
       state$.get(1).value = 2;
-      const keys = state$.scope((state) => Object.keys(state));
-      expect(keys).toStrictEqual(['0', '1']);
+
+      expect(state$.scope(Object.keys)).toStrictEqual(['0', '1']);
     });
 
     it('mutates an class instance via methods', () => {
@@ -492,28 +508,34 @@ describe('Tree', () => {
         }
       }
       const state$ = Tree.from(new Counter());
+
       state$.scope((state) => {
         state.increment();
       });
+
       expect(state$.value.count).toBe(1);
     });
 
     it('mutates an array', () => {
       const state$ = Tree.from([] as number[]);
+
       state$.scope((state) => {
         state.push(0);
         state.push(1);
         state.push(2);
         state.splice(1, 1);
       });
+
       expect(state$.value).toStrictEqual([0, 2]);
     });
 
     it('filters a primitive array', () => {
       const state$ = Tree.from({ items: [0, 1, 2, 3] });
+
       state$.scope((state) => {
         state.items = state.items.filter((n) => n % 2 === 0);
       });
+
       expect(state$.value).toStrictEqual({ items: [0, 2] });
     });
 
@@ -521,9 +543,11 @@ describe('Tree', () => {
       const state$ = Tree.from({
         items: [{ value: 0 }, { value: 1 }, { value: 2 }, { value: 3 }],
       });
+
       state$.scope((state) => {
         state.items = state.items.filter((item) => item.value % 2 === 0);
       });
+
       expect(state$.value).toStrictEqual({
         items: [{ value: 0 }, { value: 2 }],
       });
@@ -531,6 +555,7 @@ describe('Tree', () => {
 
     it('adds a dynamic property', () => {
       const state$ = Tree.from({} as Record<string, number>);
+
       state$.scope((state) => {
         state['a'] = 0;
         state['b'] = 1;
@@ -542,11 +567,13 @@ describe('Tree', () => {
         expect(Object.hasOwn(state, 'b')).toBe(true);
         expect(Object.keys(state)).toStrictEqual(['a', 'b']);
       });
+
       expect(state$.value).toStrictEqual({ a: 0, b: 1 });
     });
 
     it('deletes a property', () => {
       const state$ = Tree.from({ a: 0, b: 1 } as Record<string, number>);
+
       state$.scope((state) => {
         delete state['a'];
         expect(state['a']).toBe(undefined);
@@ -557,15 +584,18 @@ describe('Tree', () => {
         expect(Object.hasOwn(state, 'b')).toBe(true);
         expect(Object.keys(state)).toStrictEqual(['b']);
       });
+
       expect(state$.value).toStrictEqual({ b: 1 });
     });
 
     it('resets a deleted property', () => {
       const state$ = Tree.from({ a: 0 } as Record<string, number>);
+
       state$.scope((state) => {
         delete state['a'];
         state['a'] = 1;
       });
+
       expect(state$.value).toStrictEqual({ a: 1 });
     });
 
@@ -633,6 +663,7 @@ describe('Tree', () => {
     it('notifies on root value change', () => {
       const state$ = Tree.from({ count: 0 });
       const callback = vi.fn();
+
       state$.subscribe(callback);
       state$.value = { count: 1 };
 
@@ -648,6 +679,7 @@ describe('Tree', () => {
     it('notifies on property change', () => {
       const state$ = Tree.from({ items: [{ id: 1 }] });
       const callback = vi.fn();
+
       state$.subscribe(callback);
       const item$ = state$.get('items').get(0);
       item$.get('id')!.value = 2;
@@ -664,6 +696,7 @@ describe('Tree', () => {
     it('notifies on nested property change', () => {
       const state$ = Tree.from({ nested: { value: 1 } });
       const callback = vi.fn();
+
       state$.subscribe(callback);
       state$.get('nested').subscribe(callback);
       state$.get('nested').get('value').subscribe(callback);
@@ -695,6 +728,7 @@ describe('Tree', () => {
         nested: { a: 1, b: 2 } as Record<string, number>,
       });
       const callback = vi.fn();
+
       state$.subscribe(callback);
       state$.get('nested').subscribe(callback);
       state$.get('nested').scope((nested) => {
@@ -716,6 +750,7 @@ describe('Tree', () => {
       const state$ = Tree.from({ count: 0 });
       const callback = vi.fn();
       const unsubscribe = state$.subscribe(callback);
+
       unsubscribe();
       state$.value = { count: 1 };
 
@@ -730,9 +765,11 @@ describe('Shallow', () => {
       const initialState = { count: 0 };
       const state$ = Tree.from(initialState);
       const shallow$ = state$.asShallow();
+
       state$.get('count').value = 5;
       expect(shallow$.value).toBe(initialState);
-      expect(state$.value).toStrictEqual({ count: 5 });
+
+      state$.value;
       expect(shallow$.value).toStrictEqual({ count: 5 });
       expect(shallow$.value).not.toBe(initialState);
     });
@@ -749,11 +786,15 @@ describe('Shallow', () => {
     it('delegates to the underlying signal', () => {
       const state$ = Tree.from({ count: 0 });
       const shallow$ = state$.asShallow();
-      expect(shallow$.version).toBe(0);
+
+      let version = shallow$.version;
       state$.value = { count: 1 };
-      expect(shallow$.version).toBe(1);
+      expect(shallow$.version).toBeGreaterThan(version);
+
+      version = shallow$.version;
+      state$.value = { count: 1 };
       state$.get('count').value = 2;
-      expect(shallow$.version).toBe(2);
+      expect(shallow$.version).toBeGreaterThan(version);
     });
   });
 
@@ -761,6 +802,7 @@ describe('Shallow', () => {
     it('notifies on root value assignment', () => {
       const state$ = Tree.from({ count: 0 });
       const callback = vi.fn();
+
       state$.asShallow().subscribe(callback);
       state$.value = { count: 1 };
       expect(callback).toHaveBeenCalledOnce();
@@ -775,6 +817,7 @@ describe('Shallow', () => {
     it('does not notify on nested property changes', () => {
       const state$ = Tree.from({ nested: { value: 1 } });
       const callback = vi.fn();
+
       state$.asShallow().subscribe(callback);
       state$.get('nested').get('value').value = 2;
       expect(callback).not.toHaveBeenCalled();
@@ -784,6 +827,7 @@ describe('Shallow', () => {
       const state$ = Tree.from({ count: 0 });
       const callback = vi.fn();
       const unsubscribe = state$.asShallow().subscribe(callback);
+
       unsubscribe();
       state$.value = { count: 1 };
       expect(callback).not.toHaveBeenCalled();

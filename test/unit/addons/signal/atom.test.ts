@@ -1,25 +1,43 @@
 import { describe, expect, it, vi } from 'vitest';
 import { Atom } from '@/addons/signal/atom.js';
-import type { InvalidationEvent, Signal } from '@/addons/signal/signal.js';
+import {
+  globalVersion,
+  type InvalidationEvent,
+  type Signal,
+} from '@/addons/signal/signal.js';
 
 describe('Atom', () => {
+  describe('get value()', () => {
+    it('returns the initial value at first', () => {
+      const value = {};
+      const atom = new Atom(value);
+      expect(atom.value).toBe(value);
+    });
+  });
+
   describe('set value()', () => {
     it('increments the version on update', () => {
       const atom = new Atom('a');
-
-      expect(atom.value).toBe('a');
-      expect(atom.version).toBe(0);
+      const version = atom.version;
 
       atom.value = 'b';
 
       expect(atom.value).toBe('b');
-      expect(atom.version).toBe(1);
+      expect(atom.version).toBeGreaterThan(version);
+    });
+  });
+
+  describe('get version()', () => {
+    it('starts the global version at first', () => {
+      const atom = new Atom('a');
+      expect(atom.version).toBe(globalVersion);
     });
   });
 
   describe('invalidate()', () => {
     it('increments the version and then notifies callbacks', () => {
       const atom = new Atom('a');
+      const version = atom.version;
       const event: InvalidationEvent = {
         source: atom as Signal<unknown>,
         path: [],
@@ -34,7 +52,7 @@ describe('Atom', () => {
       expect(callback).toHaveBeenCalledOnce();
       expect(callback).toHaveBeenCalledWith(event);
       expect(atom.value).toBe('a');
-      expect(atom.version).toBe(1);
+      expect(atom.version).toBeGreaterThan(version);
     });
   });
 

@@ -1,9 +1,10 @@
 import { describe, expect, it, vi } from 'vitest';
 import { Atom } from '@/addons/signal/atom.js';
 import { Derived } from '@/addons/signal/derived.js';
+import { globalVersion } from '@/addons/signal/signal.js';
 
 describe('Derived', () => {
-  describe('value', () => {
+  describe('get value()', () => {
     it('computes a memoized value by dependent signals', () => {
       const first = new Atom(1);
       const second = new Atom(2);
@@ -17,11 +18,15 @@ describe('Derived', () => {
 
       expect(derived.value).toStrictEqual({ first: 1, second: 2 });
       expect(derived.value).toBe(derived.value);
-      expect(derived.version).toBe(0);
     });
   });
 
-  describe('version', () => {
+  describe('get version()', () => {
+    it('returns the global version at first', () => {
+      const derived = new Derived(() => 0, []);
+      expect(derived.version).toBe(globalVersion);
+    });
+
     it('increments the version when the dependent signal changes', () => {
       const first = new Atom(1);
       const second = new Atom(2);
@@ -35,11 +40,11 @@ describe('Derived', () => {
 
       first.value++;
       expect(derived.value).toStrictEqual({ first: 2, second: 2 });
-      expect(derived.version).toBe(1);
+      expect(derived.version).toBe(first.version);
 
       second.value++;
       expect(derived.value).toStrictEqual({ first: 2, second: 3 });
-      expect(derived.version).toBe(2);
+      expect(derived.version).toBe(second.version);
     });
   });
 

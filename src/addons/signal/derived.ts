@@ -1,8 +1,11 @@
 import {
+  globalVersion,
   type InvalidationCallback,
   Signal,
   type Unsubscribe,
 } from './signal.js';
+
+const NO_RESULT = Symbol();
 
 type UnwrapSignals<T> = {
   [K in keyof T]: T[K] extends Signal<infer V> ? V : never;
@@ -16,14 +19,14 @@ export class Derived<
     ...signals: UnwrapSignals<TDependencies>
   ) => TResult;
   private readonly _dependencies: TDependencies;
-  private _memoizedResult: TResult | null;
-  private _memoizedVersion;
+  private _memoizedResult: TResult | typeof NO_RESULT;
+  private _memoizedVersion: number;
 
   constructor(
     derivation: (...values: UnwrapSignals<TDependencies>) => TResult,
     dependencies: TDependencies,
-    initialResult: TResult | null = null,
-    initialVersion = -1, // -1 indicates an uninitialized signal.
+    initialResult: TResult | typeof NO_RESULT = NO_RESULT,
+    initialVersion: number = globalVersion,
   ) {
     super();
     this._derivation = derivation;
@@ -33,23 +36,25 @@ export class Derived<
   }
 
   get value(): TResult {
-    const currentVersion = this.version;
-    if (this._memoizedVersion < currentVersion) {
+    if (
+      this._memoizedResult === NO_RESULT ||
+      this._memoizedVersion < this.version
+    ) {
       const derivation = this._derivation;
       this._memoizedResult = derivation(
         ...(this._dependencies.map(
           (dependency) => dependency.value,
         ) as UnwrapSignals<TDependencies>),
       );
-      this._memoizedVersion = currentVersion;
+      this._memoizedVersion = globalVersion;
     }
-    return this._memoizedResult!;
+    return this._memoizedResult;
   }
 
   get version(): number {
-    let version = 0;
+    let version = this._memoizedVersion;
     for (const dependency of this._dependencies) {
-      version += dependency.version;
+      version = Math.max(version, dependency.version);
     }
     return version;
   }

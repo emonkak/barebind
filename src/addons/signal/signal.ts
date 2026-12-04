@@ -11,6 +11,16 @@ import {
 } from '../../component/stateful-component.js';
 import { LinkedList } from './linked-list.js';
 
+export let globalVersion = 0;
+
+const SignalObserver = createComponent(function SignalObserver({
+  signal,
+}: {
+  signal: Signal<any>;
+}) {
+  return this.use(signal);
+});
+
 export type InvalidationCallback = (event: InvalidationEvent) => void;
 
 export interface InvalidationEvent {
@@ -21,14 +31,6 @@ export interface InvalidationEvent {
 }
 
 export type Unsubscribe = () => void;
-
-const SignalObserver = createComponent(function SignalObserver({
-  signal,
-}: {
-  signal: Signal<any>;
-}) {
-  return this.use(signal);
-});
 
 export abstract class Signal<T> implements Bindable, HookObject<T> {
   abstract get value(): T;
@@ -71,7 +73,7 @@ export abstract class Signal<T> implements Bindable, HookObject<T> {
 }
 
 export abstract class WritableSignal<T> extends Signal<T> {
-  protected _version: number = 0;
+  protected _version: number = globalVersion;
   private readonly _callbacks = new LinkedList<InvalidationCallback>();
 
   get value(): T {
@@ -96,7 +98,7 @@ export abstract class WritableSignal<T> extends Signal<T> {
   }
 
   invalidate(event: InvalidationEvent): void {
-    this._version++;
+    this._version = ++globalVersion;
     for (const callback of this._callbacks) {
       callback(event as InvalidationEvent);
     }
