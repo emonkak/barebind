@@ -1,6 +1,8 @@
 import { describe, expect, it, vi } from 'vitest';
+import { Atom } from '@/addons/signal/atom.js';
+import { Derived } from '@/addons/signal/derived.js';
+import type { Signal } from '@/addons/signal/signal.js';
 import { Switched } from '@/addons/signal/switched.js';
-import { Atom, Derived, type Signal } from '@/addons/signal.js';
 
 describe('Switched', () => {
   describe('get version()', () => {

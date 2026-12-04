@@ -148,7 +148,7 @@ function commitValue<T>(tree: Tree<T>): T {
       if (child._flags & FLAG_DELETED_PROPERTY) {
         delete (pendingValue as any)[key];
       } else if (child._flags & FLAG_PENDING_VALUE) {
-        (pendingValue as any)[key] = child.value;
+        (pendingValue as any)[key] = commitValue(child);
         child._flags &= ~FLAG_PENDING_VALUE;
       }
     }
