@@ -108,7 +108,7 @@ describe('Signal addon', () => {
     expect(await step(runtime)).toBe(false);
   });
 
-  it('skips redundant subscriber invocation when already batched', async () => {
+  it('skips redundant updates when already batched', async () => {
     const a$ = new Atom('foo');
     const App = createComponent(function App() {
       return html`<div>${this.use(a$)}</div>`;

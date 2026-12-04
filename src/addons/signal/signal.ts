@@ -11,6 +11,8 @@ import {
 } from '../../component/stateful-component.js';
 import { LinkedList } from './linked-list.js';
 
+export type InvalidationCallback = (event: InvalidationEvent) => void;
+
 export type InvalidationEvent<T = unknown> =
   | InvalidationEvent.DeleteEvent<T>
   | InvalidationEvent.SetEvent<T>;
@@ -31,8 +33,6 @@ export namespace InvalidationEvent {
   }
 }
 
-export type Subscriber = (event: InvalidationEvent) => void;
-
 export type Unsubscribe = () => void;
 
 const SignalObserver = createComponent(function SignalObserver({
@@ -52,7 +52,7 @@ export abstract class Signal<T> implements Bindable, HookObject<T> {
     return SignalObserver({ signal: this });
   }
 
-  abstract subscribe(subscriber: Subscriber): Unsubscribe;
+  abstract subscribe(callback: InvalidationCallback): Unsubscribe;
 
   onUse(context: RenderContext): T {
     const { value } = this;
@@ -85,7 +85,7 @@ export abstract class Signal<T> implements Bindable, HookObject<T> {
 
 export abstract class WritableSignal<T> extends Signal<T> {
   protected _version: number = 0;
-  private readonly _subscribers = new LinkedList<Subscriber>();
+  private readonly _callbacks = new LinkedList<InvalidationCallback>();
 
   get value(): T {
     return this.read();
@@ -111,15 +111,15 @@ export abstract class WritableSignal<T> extends Signal<T> {
 
   invalidate<T>(event: InvalidationEvent<T>): void {
     this._version++;
-    for (const subscriber of this._subscribers) {
-      subscriber(event as InvalidationEvent<unknown>);
+    for (const callback of this._callbacks) {
+      callback(event as InvalidationEvent<unknown>);
     }
   }
 
-  subscribe(subscriber: Subscriber): Unsubscribe {
-    const node = this._subscribers.append(subscriber);
+  subscribe(callback: InvalidationCallback): Unsubscribe {
+    const node = this._callbacks.append(callback);
     return () => {
-      this._subscribers.delete(node);
+      this._callbacks.delete(node);
     };
   }
 

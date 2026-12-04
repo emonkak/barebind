@@ -2,8 +2,8 @@ import { Accessor } from './accessor.js';
 import { Atom } from './atom.js';
 import { Derived } from './derived.js';
 import {
+  type InvalidationCallback,
   Signal,
-  type Subscriber,
   type Unsubscribe,
   WritableSignal,
 } from './signal.js';
@@ -106,8 +106,8 @@ export class Tree<T> extends Signal<T> {
     }
   }
 
-  subscribe(subscriber: Subscriber): Unsubscribe {
-    return this._source.subscribe(subscriber);
+  subscribe(callback: InvalidationCallback): Unsubscribe {
+    return this._source.subscribe(callback);
   }
 }
 
@@ -127,10 +127,10 @@ export class Shallow<T> extends Signal<T> {
     return this._source.version;
   }
 
-  subscribe(subscriber: Subscriber): Unsubscribe {
+  subscribe(callback: InvalidationCallback): Unsubscribe {
     return this._source.subscribe((event) => {
       if (event.source === this._source) {
-        subscriber(event);
+        callback(event);
       }
     });
   }

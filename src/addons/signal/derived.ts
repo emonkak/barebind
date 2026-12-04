@@ -1,4 +1,8 @@
-import { Signal, type Subscriber, type Unsubscribe } from './signal.js';
+import {
+  type InvalidationCallback,
+  Signal,
+  type Unsubscribe,
+} from './signal.js';
 
 type UnwrapSignals<T> = {
   [K in keyof T]: T[K] extends Signal<infer V> ? V : never;
@@ -50,9 +54,9 @@ export class Derived<
     return version;
   }
 
-  subscribe(subscriber: Subscriber): Unsubscribe {
+  subscribe(callback: InvalidationCallback): Unsubscribe {
     const subscriptions = this._dependencies.map((dependency) =>
-      dependency.subscribe(subscriber),
+      dependency.subscribe(callback),
     );
     return () => {
       for (const subscription of subscriptions) {

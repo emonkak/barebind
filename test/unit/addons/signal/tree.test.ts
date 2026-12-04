@@ -48,13 +48,13 @@ describe('Tree', () => {
       expect(state$.value).toBe(nextState);
     });
 
-    it('notifies subscribers', () => {
+    it('notifies callbacks', () => {
       const state$ = Tree.from({ count: 0 });
-      const subscriber = vi.fn();
-      state$.subscribe(subscriber);
+      const callback = vi.fn();
+      state$.subscribe(callback);
       state$.value = { count: 1 };
-      expect(subscriber).toHaveBeenCalledOnce();
-      expect(subscriber).toHaveBeenLastCalledWith({
+      expect(callback).toHaveBeenCalledOnce();
+      expect(callback).toHaveBeenLastCalledWith({
         type: 'set',
         source: expect.any(Signal),
         path: [],
@@ -65,13 +65,13 @@ describe('Tree', () => {
 
     it('propagates to ancestors when a deep property value changes', () => {
       const state$ = Tree.from({ nested: { value: 1 } });
-      const subscriber = vi.fn();
-      state$.subscribe(subscriber);
+      const callback = vi.fn();
+      state$.subscribe(callback);
 
       state$.get('nested').get('value').value = 2;
 
-      expect(subscriber).toHaveBeenCalledOnce();
-      expect(subscriber).toHaveBeenCalledWith({
+      expect(callback).toHaveBeenCalledOnce();
+      expect(callback).toHaveBeenCalledWith({
         type: 'set',
         source: expect.any(Signal),
         path: ['nested', 'value'],
@@ -82,13 +82,13 @@ describe('Tree', () => {
 
     it('does not propagate to the parent when a deep property value is unchanged', () => {
       const state$ = Tree.from({ nested: { value: 1 } });
-      const subscriber = vi.fn();
-      state$.subscribe(subscriber);
+      const callback = vi.fn();
+      state$.subscribe(callback);
       const version = state$.version;
 
       state$.get('nested').get('value').value = 1;
 
-      expect(subscriber).not.toHaveBeenCalled();
+      expect(callback).not.toHaveBeenCalled();
       expect(state$.version).toBe(version);
       expect(state$.value).toStrictEqual({ nested: { value: 1 } });
     });
@@ -391,11 +391,11 @@ describe('Tree', () => {
 
     it('notifies when a property is deleted', () => {
       const state$ = Tree.from({ a: 0, b: 1 } as Record<string, number>);
-      const subscriber = vi.fn();
-      state$.subscribe(subscriber);
+      const callback = vi.fn();
+      state$.subscribe(callback);
       state$.get('a').delete();
-      expect(subscriber).toHaveBeenCalledOnce();
-      expect(subscriber).toHaveBeenCalledWith({
+      expect(callback).toHaveBeenCalledOnce();
+      expect(callback).toHaveBeenCalledWith({
         type: 'delete',
         source: expect.any(Signal),
         path: ['a'],
@@ -635,12 +635,12 @@ describe('Tree', () => {
   describe('subscribe()', () => {
     it('notifies on root value change', () => {
       const state$ = Tree.from({ count: 0 });
-      const subscriber = vi.fn();
-      state$.subscribe(subscriber);
+      const callback = vi.fn();
+      state$.subscribe(callback);
       state$.value = { count: 1 };
 
-      expect(subscriber).toHaveBeenCalledOnce();
-      expect(subscriber).toHaveBeenCalledWith({
+      expect(callback).toHaveBeenCalledOnce();
+      expect(callback).toHaveBeenCalledWith({
         type: 'set',
         source: expect.any(Signal),
         path: [],
@@ -651,13 +651,13 @@ describe('Tree', () => {
 
     it('notifies on property change', () => {
       const state$ = Tree.from({ items: [{ id: 1 }] });
-      const subscriber = vi.fn();
-      state$.subscribe(subscriber);
+      const callback = vi.fn();
+      state$.subscribe(callback);
       const item$ = state$.get('items').get(0);
       item$.get('id')!.value = 2;
 
-      expect(subscriber).toHaveBeenCalledOnce();
-      expect(subscriber).toHaveBeenCalledWith({
+      expect(callback).toHaveBeenCalledOnce();
+      expect(callback).toHaveBeenCalledWith({
         type: 'set',
         source: expect.any(Signal),
         path: ['items', '0', 'id'],
@@ -668,28 +668,28 @@ describe('Tree', () => {
 
     it('notifies on nested property change', () => {
       const state$ = Tree.from({ nested: { value: 1 } });
-      const subscriber = vi.fn();
-      state$.subscribe(subscriber);
-      state$.get('nested').subscribe(subscriber);
-      state$.get('nested').get('value').subscribe(subscriber);
+      const callback = vi.fn();
+      state$.subscribe(callback);
+      state$.get('nested').subscribe(callback);
+      state$.get('nested').get('value').subscribe(callback);
       state$.get('nested').get('value').value = 2;
 
-      expect(subscriber).toHaveBeenCalledTimes(3);
-      expect(subscriber).toHaveBeenNthCalledWith(1, {
+      expect(callback).toHaveBeenCalledTimes(3);
+      expect(callback).toHaveBeenNthCalledWith(1, {
         type: 'set',
         source: expect.any(Signal),
         path: [],
         oldValue: 1,
         newValue: 2,
       });
-      expect(subscriber).toHaveBeenNthCalledWith(2, {
+      expect(callback).toHaveBeenNthCalledWith(2, {
         type: 'set',
         source: expect.any(Signal),
         path: ['value'],
         oldValue: 1,
         newValue: 2,
       });
-      expect(subscriber).toHaveBeenNthCalledWith(3, {
+      expect(callback).toHaveBeenNthCalledWith(3, {
         type: 'set',
         source: expect.any(Signal),
         path: ['nested', 'value'],
@@ -702,34 +702,34 @@ describe('Tree', () => {
       const state$ = Tree.from({
         nested: { a: 1, b: 2 } as Record<string, number>,
       });
-      const subscriber = vi.fn();
-      state$.subscribe(subscriber);
-      state$.get('nested').subscribe(subscriber);
+      const callback = vi.fn();
+      state$.subscribe(callback);
+      state$.get('nested').subscribe(callback);
       state$.get('nested').scope((nested) => {
         delete nested['a'];
       });
 
-      expect(subscriber).toHaveBeenCalledTimes(2);
-      expect(subscriber).toHaveBeenNthCalledWith(1, {
+      expect(callback).toHaveBeenCalledTimes(2);
+      expect(callback).toHaveBeenNthCalledWith(1, {
         type: 'delete',
         source: expect.any(Signal),
         path: ['a'],
       });
-      expect(subscriber).toHaveBeenNthCalledWith(2, {
+      expect(callback).toHaveBeenNthCalledWith(2, {
         type: 'delete',
         source: expect.any(Signal),
         path: ['nested', 'a'],
       });
     });
 
-    it('does not invoke unsubscribed subscriber', () => {
+    it('does not invoke unsubscribed callback', () => {
       const state$ = Tree.from({ count: 0 });
-      const subscriber = vi.fn();
-      const unsubscribe = state$.subscribe(subscriber);
+      const callback = vi.fn();
+      const unsubscribe = state$.subscribe(callback);
       unsubscribe();
       state$.value = { count: 1 };
 
-      expect(subscriber).not.toHaveBeenCalled();
+      expect(callback).not.toHaveBeenCalled();
     });
   });
 });
@@ -770,11 +770,11 @@ describe('Shallow', () => {
   describe('subscribe()', () => {
     it('notifies on root value assignment', () => {
       const state$ = Tree.from({ count: 0 });
-      const subscriber = vi.fn();
-      state$.asShallow().subscribe(subscriber);
+      const callback = vi.fn();
+      state$.asShallow().subscribe(callback);
       state$.value = { count: 1 };
-      expect(subscriber).toHaveBeenCalledOnce();
-      expect(subscriber).toHaveBeenCalledWith({
+      expect(callback).toHaveBeenCalledOnce();
+      expect(callback).toHaveBeenCalledWith({
         type: 'set',
         source: expect.any(Signal),
         path: [],
@@ -785,19 +785,19 @@ describe('Shallow', () => {
 
     it('does not notify on nested property changes', () => {
       const state$ = Tree.from({ nested: { value: 1 } });
-      const subscriber = vi.fn();
-      state$.asShallow().subscribe(subscriber);
+      const callback = vi.fn();
+      state$.asShallow().subscribe(callback);
       state$.get('nested').get('value').value = 2;
-      expect(subscriber).not.toHaveBeenCalled();
+      expect(callback).not.toHaveBeenCalled();
     });
 
     it('does not notify after unsubscribing', () => {
       const state$ = Tree.from({ count: 0 });
-      const subscriber = vi.fn();
-      const unsubscribe = state$.asShallow().subscribe(subscriber);
+      const callback = vi.fn();
+      const unsubscribe = state$.asShallow().subscribe(callback);
       unsubscribe();
       state$.value = { count: 1 };
-      expect(subscriber).not.toHaveBeenCalled();
+      expect(callback).not.toHaveBeenCalled();
     });
   });
 });

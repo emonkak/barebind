@@ -18,7 +18,7 @@ describe('Atom', () => {
   });
 
   describe('invalidate()', () => {
-    it('increments the version and then notifies subscribers', () => {
+    it('increments the version and then notifies callbacks', () => {
       const atom = new Atom('a');
       const event: InvalidationEvent = {
         type: 'set',
@@ -27,13 +27,13 @@ describe('Atom', () => {
         oldValue: 'b',
         newValue: 'a',
       };
-      const subscriber = vi.fn();
+      const callback = vi.fn();
 
-      atom.subscribe(subscriber);
+      atom.subscribe(callback);
       atom.invalidate(event);
 
-      expect(subscriber).toHaveBeenCalledOnce();
-      expect(subscriber).toHaveBeenCalledWith(event);
+      expect(callback).toHaveBeenCalledOnce();
+      expect(callback).toHaveBeenCalledWith(event);
       expect(atom.value).toBe('a');
       expect(atom.version).toBe(1);
     });
@@ -42,27 +42,27 @@ describe('Atom', () => {
   describe('write()', () => {
     it('writes the value without events', () => {
       const atom = new Atom('a');
-      const subscriber = vi.fn();
+      const callback = vi.fn();
 
-      atom.subscribe(subscriber);
+      atom.subscribe(callback);
       atom.write('b');
 
-      expect(subscriber).not.toHaveBeenCalled();
+      expect(callback).not.toHaveBeenCalled();
       expect(atom.value).toBe('b');
     });
   });
 
   describe('subscribe()', () => {
-    it('invokes the subscriber on update', () => {
+    it('invokes the callback on update', () => {
       const atom = new Atom('a');
-      const subscriber = vi.fn();
+      const callback = vi.fn();
 
-      atom.subscribe(subscriber);
-      expect(subscriber).toHaveBeenCalledTimes(0);
+      atom.subscribe(callback);
+      expect(callback).toHaveBeenCalledTimes(0);
 
       atom.value = 'b';
-      expect(subscriber).toHaveBeenCalledTimes(1);
-      expect(subscriber).toHaveBeenLastCalledWith({
+      expect(callback).toHaveBeenCalledTimes(1);
+      expect(callback).toHaveBeenLastCalledWith({
         type: 'set',
         source: atom,
         path: [],
@@ -71,15 +71,15 @@ describe('Atom', () => {
       });
     });
 
-    it('does not invoke invalidated subscribers', () => {
+    it('does not invoke unsubscribed callbacks', () => {
       const atom = new Atom('a');
-      const subscriber = vi.fn();
+      const callback = vi.fn();
 
-      atom.subscribe(subscriber)();
-      expect(subscriber).not.toHaveBeenCalled();
+      atom.subscribe(callback)();
+      expect(callback).not.toHaveBeenCalled();
 
       atom.value = 'b';
-      expect(subscriber).not.toHaveBeenCalled();
+      expect(callback).not.toHaveBeenCalled();
       expect(atom.value).toBe('b');
     });
   });

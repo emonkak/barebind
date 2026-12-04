@@ -72,12 +72,12 @@ describe('Accessor', () => {
           value = newValue;
         },
       );
-      const subscriber = vi.fn();
+      const callback = vi.fn();
 
-      accessor.subscribe(subscriber);
+      accessor.subscribe(callback);
       accessor.write('b');
 
-      expect(subscriber).not.toHaveBeenCalled();
+      expect(callback).not.toHaveBeenCalled();
     });
   });
 });

@@ -44,20 +44,20 @@ describe('Derived', () => {
   });
 
   describe('subscribe()', () => {
-    it('invokes the subscriber when any dependent signals have been updated', () => {
+    it('invokes the callback when any dependent signals have been updated', () => {
       const first = new Atom(1);
       const second = new Atom(2);
       const derived = new Derived(
         (first, second) => ({ first, second }),
         [first, second],
       );
-      const subscriber = vi.fn();
+      const callback = vi.fn();
 
-      derived.subscribe(subscriber);
+      derived.subscribe(callback);
 
       first.value++;
-      expect(subscriber).toHaveBeenCalledTimes(1);
-      expect(subscriber).toHaveBeenLastCalledWith({
+      expect(callback).toHaveBeenCalledTimes(1);
+      expect(callback).toHaveBeenLastCalledWith({
         type: 'set',
         source: first,
         path: [],
@@ -66,8 +66,8 @@ describe('Derived', () => {
       });
 
       second.value++;
-      expect(subscriber).toHaveBeenCalledTimes(2);
-      expect(subscriber).toHaveBeenLastCalledWith({
+      expect(callback).toHaveBeenCalledTimes(2);
+      expect(callback).toHaveBeenLastCalledWith({
         type: 'set',
         source: second,
         path: [],
@@ -76,7 +76,7 @@ describe('Derived', () => {
       });
     });
 
-    it('does not invoke the invalidated subscriber', () => {
+    it('does not invoke the unsubscribed callback', () => {
       const first = new Atom(1);
       const second = new Atom(2);
       const signal = new Derived(
@@ -86,13 +86,13 @@ describe('Derived', () => {
         }),
         [first, second],
       );
-      const subscriber = vi.fn();
+      const callback = vi.fn();
 
-      signal.subscribe(subscriber)();
+      signal.subscribe(callback)();
       first.value++;
       second.value++;
 
-      expect(subscriber).not.toHaveBeenCalled();
+      expect(callback).not.toHaveBeenCalled();
     });
   });
 });
