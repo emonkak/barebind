@@ -6,7 +6,7 @@ import {
   Runtime,
   step,
 } from 'barebind';
-import { Atom, Computed, type Signal } from 'barebind/addons/signal';
+import { Atom, Derived, type Signal } from 'barebind/addons/signal';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 describe('Signal addon', () => {
@@ -69,10 +69,10 @@ describe('Signal addon', () => {
     expect(container.innerHTML).toBe('<div>101</div>');
   });
 
-  it('renders a computed signal via use() and updates when dependencies change', async () => {
+  it('renders a derived signal via use() and updates when dependencies change', async () => {
     const a$ = new Atom('a');
     const b$ = new Atom('b');
-    const c$ = new Computed((a, b) => `${a}-${b}`, [a$, b$]);
+    const c$ = new Derived((a, b) => `${a}-${b}`, [a$, b$]);
 
     const App = createComponent(function App() {
       return html`<div>${this.use(c$)}</div>`;
@@ -92,9 +92,9 @@ describe('Signal addon', () => {
     expect(container.innerHTML).toBe('<div>c-d</div>');
   });
 
-  it('skips re-rendering a computed signal when the value is the same', async () => {
+  it('skips re-rendering a derived signal when the value is the same', async () => {
     const a$ = new Atom('foo');
-    const b$ = new Computed((a) => a.length, [a$]);
+    const b$ = new Derived((a) => a.length, [a$]);
 
     const App = createComponent(function App() {
       return html`<div>${this.use(b$)}</div>`;

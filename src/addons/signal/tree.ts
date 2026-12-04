@@ -1,7 +1,7 @@
 import {
   Accessor,
   Atom,
-  Computed,
+  Derived,
   Signal,
   type Subscriber,
   type Unsubscribe,
@@ -413,7 +413,7 @@ function resolveChild<T>(
         0,
       );
       return new Tree(
-        new Computed(
+        new Derived(
           () => {
             const { proxy, revoke } = createDraft(tree, target);
             try {

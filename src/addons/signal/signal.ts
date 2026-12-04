@@ -170,11 +170,11 @@ export class Atom<T> extends WritableSignal<T> {
   }
 }
 
-export class Computed<
+export class Derived<
   TResult,
   const TDependencies extends readonly Signal<any>[] = Signal<any>[],
 > extends Signal<TResult> {
-  private readonly _computation: (
+  private readonly _derivation: (
     ...signals: UnwrapSignals<TDependencies>
   ) => TResult;
   private readonly _dependencies: TDependencies;
@@ -182,13 +182,13 @@ export class Computed<
   private _memoizedVersion;
 
   constructor(
-    computation: (...values: UnwrapSignals<TDependencies>) => TResult,
+    derivation: (...values: UnwrapSignals<TDependencies>) => TResult,
     dependencies: TDependencies,
     initialResult: TResult | null = null,
     initialVersion = -1, // -1 indicates an uninitialized signal.
   ) {
     super();
-    this._computation = computation;
+    this._derivation = derivation;
     this._dependencies = dependencies;
     this._memoizedResult = initialResult;
     this._memoizedVersion = initialVersion;
@@ -197,8 +197,8 @@ export class Computed<
   get value(): TResult {
     const currentVersion = this.version;
     if (this._memoizedVersion < currentVersion) {
-      const computation = this._computation;
-      this._memoizedResult = computation(
+      const derivation = this._derivation;
+      this._memoizedResult = derivation(
         ...(this._dependencies.map(
           (dependency) => dependency.value,
         ) as UnwrapSignals<TDependencies>),

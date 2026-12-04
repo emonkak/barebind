@@ -1,7 +1,7 @@
 export {
   Accessor,
   Atom,
-  Computed,
+  Derived,
   type InvalidateEvent,
   Signal,
   type Subscriber,

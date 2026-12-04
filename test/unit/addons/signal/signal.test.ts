@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import {
   Accessor,
   Atom,
-  Computed,
+  Derived,
   type InvalidateEvent,
   type Signal,
 } from '@/addons/signal/signal.js';
@@ -171,12 +171,12 @@ describe('Atom', () => {
   });
 });
 
-describe('Computed', () => {
+describe('Derived', () => {
   describe('value', () => {
     it('computes a memoized value by dependent signals', () => {
       const first = new Atom(1);
       const second = new Atom(2);
-      const computed = new Computed(
+      const derived = new Derived(
         (first, second) => ({
           first,
           second,
@@ -184,9 +184,9 @@ describe('Computed', () => {
         [first, second],
       );
 
-      expect(computed.value).toStrictEqual({ first: 1, second: 2 });
-      expect(computed.value).toBe(computed.value);
-      expect(computed.version).toBe(0);
+      expect(derived.value).toStrictEqual({ first: 1, second: 2 });
+      expect(derived.value).toBe(derived.value);
+      expect(derived.version).toBe(0);
     });
   });
 
@@ -194,7 +194,7 @@ describe('Computed', () => {
     it('increments the version when the dependent signal changes', () => {
       const first = new Atom(1);
       const second = new Atom(2);
-      const computed = new Computed(
+      const derived = new Derived(
         (first, second) => ({
           first,
           second,
@@ -203,12 +203,12 @@ describe('Computed', () => {
       );
 
       first.value++;
-      expect(computed.value).toStrictEqual({ first: 2, second: 2 });
-      expect(computed.version).toBe(1);
+      expect(derived.value).toStrictEqual({ first: 2, second: 2 });
+      expect(derived.version).toBe(1);
 
       second.value++;
-      expect(computed.value).toStrictEqual({ first: 2, second: 3 });
-      expect(computed.version).toBe(2);
+      expect(derived.value).toStrictEqual({ first: 2, second: 3 });
+      expect(derived.version).toBe(2);
     });
   });
 
@@ -216,13 +216,13 @@ describe('Computed', () => {
     it('invokes the subscriber when any dependent signals have been updated', () => {
       const first = new Atom(1);
       const second = new Atom(2);
-      const computed = new Computed(
+      const derived = new Derived(
         (first, second) => ({ first, second }),
         [first, second],
       );
       const subscriber = vi.fn();
 
-      computed.subscribe(subscriber);
+      derived.subscribe(subscriber);
 
       first.value++;
       expect(subscriber).toHaveBeenCalledTimes(1);
@@ -248,7 +248,7 @@ describe('Computed', () => {
     it('does not invoke the invalidated subscriber', () => {
       const first = new Atom(1);
       const second = new Atom(2);
-      const signal = new Computed(
+      const signal = new Derived(
         (first, second) => ({
           first,
           second,
