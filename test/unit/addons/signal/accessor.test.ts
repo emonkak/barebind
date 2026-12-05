@@ -48,6 +48,23 @@ describe('Accessor', () => {
       expect(value).toBe('b');
     });
 
+    it('calls the setter function with the context', () => {
+      const context = { value: 'a' };
+      const accessor = new Accessor(
+        function (this: typeof context) {
+          return this.value;
+        },
+        function (this: typeof context, value) {
+          this.value = value;
+        },
+        context,
+      );
+
+      accessor.value = 'b';
+
+      expect(context.value).toBe('b');
+    });
+
     it('does nothing when the value is the same', () => {
       let value = 'a';
       const accessor = new Accessor(
