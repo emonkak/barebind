@@ -74,7 +74,7 @@ export class Tree<T> extends Signal<T> {
   }
 
   asShallow(): Signal<T> {
-    return new Shallow(this._source);
+    return new ShallowTree(this._source);
   }
 
   delete(): void {
@@ -111,7 +111,7 @@ export class Tree<T> extends Signal<T> {
   }
 }
 
-export class Shallow<T> extends Signal<T> {
+export class ShallowTree<T> extends Signal<T> {
   private readonly _source: Signal<T>;
 
   constructor(source: Signal<T>) {

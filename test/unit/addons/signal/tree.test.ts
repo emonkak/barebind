@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { Signal } from '@/addons/signal/signal.js';
-import { Shallow, Tree, unwrap } from '@/addons/signal/tree.js';
+import { ShallowTree, Tree, unwrap } from '@/addons/signal/tree.js';
 
 describe('Tree', () => {
   describe('static from()', () => {
@@ -685,9 +685,9 @@ describe('Tree', () => {
   });
 
   describe('asShallow()', () => {
-    it('returns a Shallow', () => {
+    it('returns a ShallowTree', () => {
       const state$ = Tree.from({ count: 0 });
-      expect(state$.asShallow()).toBeInstanceOf(Shallow);
+      expect(state$.asShallow()).toBeInstanceOf(ShallowTree);
     });
   });
 
@@ -794,7 +794,7 @@ describe('Tree', () => {
   });
 });
 
-describe('Shallow', () => {
+describe('ShallowTree', () => {
   describe('get value()', () => {
     it('returns the current value without commit', () => {
       const initialState = { count: 0 };
