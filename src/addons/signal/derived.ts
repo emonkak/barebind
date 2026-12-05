@@ -19,20 +19,16 @@ export class Derived<
     ...signals: UnwrapSignals<TDependencies>
   ) => TResult;
   private readonly _dependencies: TDependencies;
-  private _memoizedResult: TResult | typeof NO_RESULT;
-  private _memoizedVersion: number;
+  private _memoizedResult: TResult | typeof NO_RESULT = NO_RESULT;
+  private _memoizedVersion: number = globalVersion;
 
   constructor(
     derivation: (...values: UnwrapSignals<TDependencies>) => TResult,
     dependencies: TDependencies,
-    initialResult: TResult | typeof NO_RESULT = NO_RESULT,
-    initialVersion: number = globalVersion,
   ) {
     super();
     this._derivation = derivation;
     this._dependencies = dependencies;
-    this._memoizedResult = initialResult;
-    this._memoizedVersion = initialVersion;
   }
 
   get value(): TResult {
