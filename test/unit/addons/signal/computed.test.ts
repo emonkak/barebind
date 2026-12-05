@@ -175,7 +175,7 @@ describe('Computed', () => {
       expect(callback).toHaveBeenCalledOnce();
       expect(callback).toHaveBeenLastCalledWith({
         source,
-        path: [],
+        path: null,
         oldValue: 1,
         newValue: 2,
       });
@@ -209,7 +209,7 @@ describe('Computed', () => {
       expect(callback).toHaveBeenCalledOnce();
       expect(callback).toHaveBeenLastCalledWith({
         source: first,
-        path: [],
+        path: null,
         oldValue: 1,
         newValue: 10,
       });
@@ -218,7 +218,7 @@ describe('Computed', () => {
       expect(callback).toHaveBeenCalledTimes(2);
       expect(callback).toHaveBeenLastCalledWith({
         source: second,
-        path: [],
+        path: null,
         oldValue: 2,
         newValue: 20,
       });
@@ -273,7 +273,7 @@ describe('Computed', () => {
       expect(callback).toHaveBeenCalledTimes(2);
       expect(callback).toHaveBeenLastCalledWith({
         source: right,
-        path: [],
+        path: null,
         oldValue: 2,
         newValue: 20,
       });
@@ -312,7 +312,7 @@ describe('Computed', () => {
       expect(callback).toHaveBeenCalledOnce();
       expect(callback).toHaveBeenLastCalledWith({
         source: base,
-        path: [],
+        path: null,
         oldValue: 1,
         newValue: 2,
       });

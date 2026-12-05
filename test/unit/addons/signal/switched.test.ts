@@ -110,7 +110,7 @@ describe('Switched', () => {
       expect(callback).toHaveBeenCalledOnce();
       expect(callback).toHaveBeenLastCalledWith({
         source: inner,
-        path: [],
+        path: null,
         oldValue: 1,
         newValue: 2,
       });
@@ -129,7 +129,7 @@ describe('Switched', () => {
       expect(callback).toHaveBeenCalledOnce();
       expect(callback).toHaveBeenLastCalledWith({
         source: outer,
-        path: [],
+        path: null,
         oldValue: first,
         newValue: second,
       });
@@ -149,7 +149,7 @@ describe('Switched', () => {
       expect(callback).toHaveBeenCalledTimes(2);
       expect(callback).toHaveBeenLastCalledWith({
         source: second,
-        path: [],
+        path: null,
         oldValue: 2,
         newValue: 3,
       });

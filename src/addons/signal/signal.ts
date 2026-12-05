@@ -21,11 +21,15 @@ const SignalObserver = createComponent(function SignalObserver({
   return this.use(signal);
 });
 
+export type Path = { key: PathKey; rest: Path } | null;
+
+export type PathKey = string | symbol;
+
 export type InvalidationCallback = (event: InvalidationEvent) => void;
 
 export interface InvalidationEvent {
   readonly source: Signal<unknown>;
-  readonly path: PropertyKey[];
+  readonly path: Path;
   readonly oldValue?: unknown;
   readonly newValue?: unknown;
 }
@@ -86,7 +90,7 @@ export abstract class WritableSignal<T> extends Signal<T> {
       this.write(newValue);
       this.invalidate({
         source: this,
-        path: [],
+        path: null,
         oldValue,
         newValue,
       });

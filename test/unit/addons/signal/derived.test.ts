@@ -64,7 +64,7 @@ describe('Derived', () => {
       expect(callback).toHaveBeenCalledTimes(1);
       expect(callback).toHaveBeenLastCalledWith({
         source: first,
-        path: [],
+        path: null,
         oldValue: 1,
         newValue: 2,
       });
@@ -73,7 +73,7 @@ describe('Derived', () => {
       expect(callback).toHaveBeenCalledTimes(2);
       expect(callback).toHaveBeenLastCalledWith({
         source: second,
-        path: [],
+        path: null,
         oldValue: 2,
         newValue: 3,
       });

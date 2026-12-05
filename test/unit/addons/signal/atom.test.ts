@@ -40,7 +40,7 @@ describe('Atom', () => {
       const version = atom.version;
       const event: InvalidationEvent = {
         source: atom as Signal<unknown>,
-        path: [],
+        path: null,
         oldValue: 'b',
         newValue: 'a',
       };
@@ -81,7 +81,7 @@ describe('Atom', () => {
       expect(callback).toHaveBeenCalledTimes(1);
       expect(callback).toHaveBeenLastCalledWith({
         source: atom,
-        path: [],
+        path: null,
         oldValue: 'a',
         newValue: 'b',
       });

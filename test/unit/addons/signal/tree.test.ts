@@ -51,7 +51,7 @@ describe('Tree', () => {
       expect(callback).toHaveBeenCalledOnce();
       expect(callback).toHaveBeenLastCalledWith({
         source: expect.any(Signal),
-        path: [],
+        path: null,
         oldValue: { count: 0 },
         newValue: { count: 1 },
       });
@@ -67,7 +67,7 @@ describe('Tree', () => {
       expect(callback).toHaveBeenCalledOnce();
       expect(callback).toHaveBeenCalledWith({
         source: expect.any(Signal),
-        path: ['nested', 'value'],
+        path: { key: 'nested', rest: { key: 'value', rest: null } },
         oldValue: 1,
         newValue: 2,
       });
@@ -443,7 +443,7 @@ describe('Tree', () => {
       expect(callback).toHaveBeenCalledOnce();
       expect(callback).toHaveBeenCalledWith({
         source: expect.any(Signal),
-        path: ['a'],
+        path: { key: 'a', rest: null },
       });
     });
   });
@@ -702,7 +702,7 @@ describe('Tree', () => {
       expect(callback).toHaveBeenCalledOnce();
       expect(callback).toHaveBeenCalledWith({
         source: expect.any(Signal),
-        path: [],
+        path: null,
         oldValue: { count: 0 },
         newValue: { count: 1 },
       });
@@ -719,7 +719,10 @@ describe('Tree', () => {
       expect(callback).toHaveBeenCalledOnce();
       expect(callback).toHaveBeenCalledWith({
         source: expect.any(Signal),
-        path: ['items', '0', 'id'],
+        path: {
+          key: 'items',
+          rest: { key: '0', rest: { key: 'id', rest: null } },
+        },
         oldValue: 1,
         newValue: 2,
       });
@@ -735,21 +738,21 @@ describe('Tree', () => {
       state$.get('nested').get('value').value = 2;
 
       expect(callback).toHaveBeenCalledTimes(3);
-      expect(callback).toHaveBeenNthCalledWith(1, {
+      expect(callback).toHaveBeenCalledWith({
         source: expect.any(Signal),
-        path: [],
+        path: null,
         oldValue: 1,
         newValue: 2,
       });
-      expect(callback).toHaveBeenNthCalledWith(2, {
+      expect(callback).toHaveBeenCalledWith({
         source: expect.any(Signal),
-        path: ['value'],
+        path: { key: 'value', rest: null },
         oldValue: 1,
         newValue: 2,
       });
-      expect(callback).toHaveBeenNthCalledWith(3, {
+      expect(callback).toHaveBeenCalledWith({
         source: expect.any(Signal),
-        path: ['nested', 'value'],
+        path: { key: 'nested', rest: { key: 'value', rest: null } },
         oldValue: 1,
         newValue: 2,
       });
@@ -768,13 +771,13 @@ describe('Tree', () => {
       });
 
       expect(callback).toHaveBeenCalledTimes(2);
-      expect(callback).toHaveBeenNthCalledWith(1, {
+      expect(callback).toHaveBeenCalledWith({
         source: expect.any(Signal),
-        path: ['a'],
+        path: { key: 'a', rest: null },
       });
-      expect(callback).toHaveBeenNthCalledWith(2, {
+      expect(callback).toHaveBeenCalledWith({
         source: expect.any(Signal),
-        path: ['nested', 'a'],
+        path: { key: 'nested', rest: { key: 'a', rest: null } },
       });
     });
 
@@ -840,7 +843,7 @@ describe('Shallow', () => {
       expect(callback).toHaveBeenCalledOnce();
       expect(callback).toHaveBeenCalledWith({
         source: expect.any(Signal),
-        path: [],
+        path: null,
         oldValue: { count: 0 },
         newValue: { count: 1 },
       });

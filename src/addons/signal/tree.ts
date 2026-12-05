@@ -3,6 +3,8 @@ import { Atom } from './atom.js';
 import { Computed } from './computed.js';
 import {
   type InvalidationCallback,
+  type Path,
+  type PathKey,
   Signal,
   type Unsubscribe,
   WritableSignal,
@@ -28,8 +30,6 @@ type Get<T, K extends keyof T, P = PropertyKey> = P extends keyof T
 
 type NonPrimitive<T> = Exclude<T, Primitive>;
 
-type NormalizedKey = string | symbol;
-
 type Primitive = bigint | string | number | symbol | null | undefined;
 
 export class Tree<T> extends Signal<T> {
@@ -38,11 +38,11 @@ export class Tree<T> extends Signal<T> {
   /** @internal */
   _parent: Tree<unknown> | null;
   /** @internal */
-  _key: NormalizedKey | null;
+  _key: PathKey | null;
   /** @internal */
   _flags: number;
   /** @internal */
-  _children: Map<NormalizedKey, Tree<unknown>> | null = null;
+  _children: Map<PathKey, Tree<unknown>> | null = null;
 
   static from<T>(value: T): Tree<T> {
     return new Tree(new Atom(value), null, null, NO_FLAGS);
@@ -51,7 +51,7 @@ export class Tree<T> extends Signal<T> {
   constructor(
     source: Signal<T>,
     parent: Tree<any> | null,
-    key: NormalizedKey | null,
+    key: PathKey | null,
     flags: number,
   ) {
     super();
@@ -129,7 +129,7 @@ export class Shallow<T> extends Signal<T> {
 
   subscribe(callback: InvalidationCallback): Unsubscribe {
     return this._source.subscribe((event) => {
-      if (event.source === this._source) {
+      if (event.path === null) {
         callback(event);
       }
     });
@@ -226,8 +226,8 @@ function createDraft<T>(
     ownKeys(target) {
       const baseKeys = Reflect.ownKeys(target);
       if (tree._children !== null) {
-        const deletedKeys: NormalizedKey[] = [];
-        const dynamicKeys: NormalizedKey[] = [];
+        const deletedKeys: PathKey[] = [];
+        const dynamicKeys: PathKey[] = [];
         for (const [key, child] of tree._children.entries()) {
           if (child._flags & FLAG_DELETED_PROPERTY) {
             deletedKeys.push(key);
@@ -261,22 +261,16 @@ function createDraft<T>(
 }
 
 function deleteChild<T>(tree: Tree<T>): void {
-  for (
-    let parent = tree._parent, reversePath = [tree._key!];
-    parent !== null;
-    parent = parent._parent
-  ) {
+  let path: Path = { key: tree._key!, rest: null };
+  for (let parent = tree._parent; parent !== null; parent = parent._parent) {
     if (parent._source instanceof WritableSignal) {
-      const level = reversePath.length;
       parent._source.invalidate({
         source: tree._source,
-        get path() {
-          return reversePath.slice(0, level).reverse();
-        },
+        path,
       });
     }
+    path = { key: parent._key!, rest: path };
     parent._flags |= FLAG_DIRTY_VALUE;
-    reversePath.push(parent._key!);
   }
   tree._flags |= FLAG_DELETED_PROPERTY;
 }
@@ -300,7 +294,7 @@ function finalizeValue<T>(target: T): T {
 function getChild<T>(
   tree: Tree<T>,
   target: T & object,
-  key: NormalizedKey,
+  key: PathKey,
 ): Tree<unknown> {
   let child = tree._children?.get(key);
   if (child === undefined) {
@@ -346,14 +340,14 @@ function isNonPrimitive(value: unknown): value is object {
   );
 }
 
-function normalizeKey(key: PropertyKey): NormalizedKey {
+function normalizeKey(key: PropertyKey): PathKey {
   return typeof key === 'number' ? key.toString() : key;
 }
 
 function resolveChild<T>(
   tree: Tree<T>,
   target: T & object,
-  key: NormalizedKey,
+  key: PathKey,
 ): Tree<unknown> {
   const descriptor = getPropertyDescriptor(target, key);
 
@@ -426,31 +420,27 @@ function resolveChild<T>(
 }
 
 function setPendingValue<T>(tree: Tree<T>, newValue: T): void {
-  const { value: oldValue, version: oldVersion } = tree._source;
+  const source = tree._source;
+  const oldValue = source.value;
+  const oldVersion = source.version;
 
   // Intentionally throws a TypeError if signal is readonly (which has no
   // setter).
-  (tree._source as WritableSignal<T>).value = newValue;
+  (source as WritableSignal<T>).value = newValue;
 
-  if (tree._source.version > oldVersion) {
-    for (
-      let parent = tree._parent, reversePath = [tree._key!];
-      parent !== null;
-      parent = parent._parent
-    ) {
+  if (source.version > oldVersion) {
+    let path: Path = { key: tree._key!, rest: null };
+    for (let parent = tree._parent; parent !== null; parent = parent._parent) {
       if (parent._source instanceof WritableSignal) {
-        const level = reversePath.length;
         parent._source.invalidate({
-          source: tree._source,
-          get path() {
-            return reversePath.slice(0, level).reverse();
-          },
+          source,
+          path,
           oldValue,
           newValue,
         });
       }
+      path = { key: parent._key!, rest: path };
       parent._flags |= FLAG_DIRTY_VALUE;
-      reversePath.push(parent._key!);
     }
   }
 
