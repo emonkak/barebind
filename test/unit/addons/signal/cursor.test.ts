@@ -1,12 +1,12 @@
 import { describe, expect, it, vi } from 'vitest';
+import { Cursor, unwrap } from '@/addons/signal/cursor.js';
 import { Signal } from '@/addons/signal/signal.js';
-import { ShallowTree, Tree, unwrap } from '@/addons/signal/tree.js';
 
-describe('Tree', () => {
+describe('Cursor', () => {
   describe('static from()', () => {
-    it('creates a Tree from the value', () => {
+    it('creates a Cursor from the value', () => {
       const value = { count: 0 };
-      const state$ = Tree.from(value);
+      const state$ = Cursor.of(value);
       expect(state$.value).toStrictEqual({ count: 0 });
     });
   });
@@ -14,17 +14,17 @@ describe('Tree', () => {
   describe('get value()', () => {
     it('returns the initial state at first', () => {
       const intialState = {};
-      const state$ = Tree.from(intialState);
+      const state$ = Cursor.of(intialState);
       expect(state$.value).toBe(intialState);
     });
 
     it('returns the same reference if no changes were made', () => {
-      const state$ = Tree.from({ count: 0 });
+      const state$ = Cursor.of({ count: 0 });
       expect(state$.value).toBe(state$.value);
     });
 
     it('reflects pending property changes after reading', () => {
-      const state$ = Tree.from({ count: 0 });
+      const state$ = Cursor.of({ count: 0 });
       const count$ = state$.get('count');
 
       count$.value = 5;
@@ -34,7 +34,7 @@ describe('Tree', () => {
 
   describe('set value()', () => {
     it('replaces the entire value', () => {
-      const state$ = Tree.from({ count: 0 });
+      const state$ = Cursor.of({ count: 0 });
       const nextState = { count: 10 };
 
       state$.value = nextState;
@@ -42,7 +42,7 @@ describe('Tree', () => {
     });
 
     it('notifies callbacks', () => {
-      const state$ = Tree.from({ count: 0 });
+      const state$ = Cursor.of({ count: 0 });
       const callback = vi.fn();
 
       state$.subscribe(callback);
@@ -58,7 +58,7 @@ describe('Tree', () => {
     });
 
     it('propagates to ancestors when a deep property value changes', () => {
-      const state$ = Tree.from({ nested: { value: 1 } });
+      const state$ = Cursor.of({ nested: { value: 1 } });
       const callback = vi.fn();
 
       state$.subscribe(callback);
@@ -67,14 +67,14 @@ describe('Tree', () => {
       expect(callback).toHaveBeenCalledOnce();
       expect(callback).toHaveBeenCalledWith({
         source: expect.any(Signal),
-        path: { key: 'nested', rest: { key: 'value', rest: null } },
+        path: { head: 'nested', tail: { head: 'value', tail: null } },
         oldValue: 1,
         newValue: 2,
       });
     });
 
     it('does not propagate to the parent when a deep property value is unchanged', () => {
-      const state$ = Tree.from({ nested: { value: 1 } });
+      const state$ = Cursor.of({ nested: { value: 1 } });
       const callback = vi.fn();
       const version = state$.version;
 
@@ -89,7 +89,7 @@ describe('Tree', () => {
 
   describe('get version()', () => {
     it('increments on root value assignment', () => {
-      const state$ = Tree.from({ count: 0 });
+      const state$ = Cursor.of({ count: 0 });
 
       let version = state$.version;
       state$.value = { count: 1 };
@@ -101,7 +101,7 @@ describe('Tree', () => {
     });
 
     it('increments on property assignment', () => {
-      const state$ = Tree.from({ count: 0 });
+      const state$ = Cursor.of({ count: 0 });
       const version = state$.version;
 
       state$.get('count').value = 5;
@@ -109,7 +109,7 @@ describe('Tree', () => {
     });
 
     it('increments on property assignment in scope', () => {
-      const state$ = Tree.from({ count: 0 });
+      const state$ = Cursor.of({ count: 0 });
       const version = state$.version;
 
       state$.scope((state) => {
@@ -119,7 +119,7 @@ describe('Tree', () => {
     });
 
     it('increments on property deletion', () => {
-      const state$ = Tree.from({ a: 0, b: 1 } as Record<string, number>);
+      const state$ = Cursor.of({ a: 0, b: 1 } as Record<string, number>);
       const version = state$.version;
 
       state$.get('a').delete();
@@ -127,7 +127,7 @@ describe('Tree', () => {
     });
 
     it('increments on property deletion in scope', () => {
-      const state$ = Tree.from({ a: 0, b: 1 } as Record<string, number>);
+      const state$ = Cursor.of({ a: 0, b: 1 } as Record<string, number>);
       const version = state$.version;
 
       state$.scope((state) => {
@@ -138,37 +138,49 @@ describe('Tree', () => {
   });
 
   describe('get()', () => {
-    it('returns a Tree for a writable property', () => {
-      const state$ = Tree.from({ value: 123 });
+    it('returns a Cursor for a writable property', () => {
+      const state$ = Cursor.of({ value: 123 });
       const value$ = state$.get('value');
       expect(value$.value).toBe(123);
     });
 
-    it('returns a Tree for a read-only accessor', () => {
-      const State = {
+    it('returns a Cursor for a read-only accessor', () => {
+      const state = {
         get value() {
           return 123;
         },
       };
-      const state$ = Tree.from(State);
+      const state$ = Cursor.of(state);
       const value$ = state$.get('value');
       expect(value$.value).toBe(123);
     });
 
-    it('returns a Tree for a read-only accessor returning a reference to other property', () => {
+    it('returns a Cursor for a read-only accessor returning a reference to other property', () => {
       const state = {
         internalCounter: { count: 0 },
         get counter(): { count: number } {
           return this.internalCounter;
         },
       };
-      const state$ = Tree.from(state);
+      const state$ = Cursor.of(state);
       const internalCounter$ = state$.get('internalCounter');
       const counter$ = state$.get('counter');
       expect(counter$.value).toStrictEqual(internalCounter$.value);
     });
 
-    it('returns a Tree for a read-write accessor', () => {
+    it('returns a Cursor for a write-only accessor', () => {
+      const state = {
+        internalValue: 0,
+        set value(value: number) {
+          this.internalValue = value;
+        },
+      };
+      const state$ = Cursor.of(state);
+      const value$ = state$.get('value');
+      expect(value$.value).toBe(undefined);
+    });
+
+    it('returns a Cursor for a read-write accessor', () => {
       const state = {
         internalValue: 123,
         get value(): number {
@@ -178,12 +190,12 @@ describe('Tree', () => {
           this.internalValue = value;
         },
       };
-      const state$ = Tree.from(state);
+      const state$ = Cursor.of(state);
       const value$ = state$.get('value');
       expect(value$.value).toBe(123);
     });
 
-    it('returns a Tree for a read-write accessor returning a reference to other property', () => {
+    it('returns a Cursor for a read-write accessor returning a reference to other property', () => {
       const state = {
         internalCounter: { count: 0 },
         get counter(): { count: number } {
@@ -193,36 +205,36 @@ describe('Tree', () => {
           this.internalCounter = counter;
         },
       };
-      const state$ = Tree.from(state);
+      const state$ = Cursor.of(state);
       const internalCounter$ = state$.get('internalCounter');
       const counter$ = state$.get('counter');
       expect(counter$.value).toBe(internalCounter$.value);
     });
 
-    it('returns a Tree for an array index', () => {
-      const state$ = Tree.from([1, 2, 3]);
+    it('returns a Cursor for an array index', () => {
+      const state$ = Cursor.of([1, 2, 3]);
       const item$ = state$.get(0);
       expect(item$.value).toBe(1);
     });
 
-    it('returns the same Tree instance for the same property', () => {
-      const state$ = Tree.from({ count: 0 });
+    it('returns the same Cursor instance for the same property', () => {
+      const state$ = Cursor.of({ count: 0 });
       const count$ = state$.get('count');
       expect(state$.get('count')).toBe(count$);
     });
 
     it('returns undefined for primitives', () => {
-      const state$ = Tree.from(123);
+      const state$ = Cursor.of(123);
       expect(state$.get('toString')).toBe(undefined);
     });
 
     it('returns undefined for missing keys', () => {
-      const state$ = Tree.from({});
-      expect(state$.get('foo').value).toBe(undefined);
+      const state$ = Cursor.of({});
+      expect(state$.get('foo' as string).value).toBe(undefined);
     });
 
     it('reflects mutations for a writable property', () => {
-      const state$ = Tree.from({ count: 0 });
+      const state$ = Cursor.of({ count: 0 });
       const count$ = state$.get('count');
 
       count$.value = 10;
@@ -237,7 +249,7 @@ describe('Tree', () => {
           return this.count * 2;
         },
       };
-      const state$ = Tree.from(State);
+      const state$ = Cursor.of(State);
       const count$ = state$.get('count');
       const doubledCount$ = state$.get('doubledCount');
 
@@ -253,7 +265,7 @@ describe('Tree', () => {
           return { count: this.counter.count * 2 };
         },
       };
-      const state$ = Tree.from(state);
+      const state$ = Cursor.of(state);
       const count$ = state$.get('counter').get('count');
       const doubledCounter$ = state$.get('doubledCounter');
       const doubledCount$ = doubledCounter$.get('count');
@@ -267,6 +279,23 @@ describe('Tree', () => {
       expect(doubledCount$.value).toBe(0);
     });
 
+    it('reflects mutations for a write-only accessor', () => {
+      const state = {
+        internalValue: 0,
+        set value(value: number) {
+          this.internalValue = value;
+        },
+      };
+      const state$ = Cursor.of(state);
+      const value$ = state$.get('value');
+
+      value$.value = 10;
+      expect(state$.value).toStrictEqual({
+        internalValue: 10,
+        value: undefined,
+      });
+    });
+
     it('reflects mutations for a read-write accessor', () => {
       const state = {
         internalCount: 0,
@@ -277,7 +306,7 @@ describe('Tree', () => {
           this.internalCount = count;
         },
       };
-      const state$ = Tree.from(state);
+      const state$ = Cursor.of(state);
       const count$ = state$.get('count');
 
       count$.value++;
@@ -295,7 +324,7 @@ describe('Tree', () => {
           this.internalCounter = counter;
         },
       };
-      const state$ = Tree.from(state);
+      const state$ = Cursor.of(state);
       const internalCounter$ = state$.get('internalCounter');
       const counter$ = state$.get('counter');
 
@@ -309,7 +338,7 @@ describe('Tree', () => {
     });
 
     it('reflects mutations for an array', () => {
-      const state$ = Tree.from([1, 2, 3]);
+      const state$ = Cursor.of([1, 2, 3]);
 
       state$.get(0).value = 10;
       expect(state$.value).toStrictEqual([10, 2, 3]);
@@ -322,7 +351,7 @@ describe('Tree', () => {
           return this.internalCounter;
         },
       };
-      const state$ = Tree.from(state);
+      const state$ = Cursor.of(state);
       const internalCounter$ = state$.get('internalCounter');
       const counter$ = state$.get('counter');
       const count$ = internalCounter$.get('count');
@@ -342,7 +371,7 @@ describe('Tree', () => {
           this._counter = counter;
         },
       };
-      const state$ = Tree.from(state);
+      const state$ = Cursor.of(state);
       const privateCounter$ = state$.get('_counter');
       const counter$ = state$.get('counter');
 
@@ -350,40 +379,8 @@ describe('Tree', () => {
       expect(counter$.value).toStrictEqual(privateCounter$.value);
     });
 
-    it('reflects mutations for a read-only accessor with conditional dependencies', () => {
-      const state = {
-        condition: true,
-        primaryCount: 0,
-        secondaryCount: 10,
-        get count() {
-          return this.condition ? this.primaryCount : this.secondaryCount;
-        },
-      };
-      const state$ = Tree.from(state);
-      const condition$ = state$.get('condition');
-      const primaryCount$ = state$.get('primaryCount');
-      const secondaryCount$ = state$.get('secondaryCount');
-      const count$ = state$.get('count');
-      let version = count$.version;
-
-      condition$.value = false;
-      secondaryCount$.value++;
-      expect(count$.value).toBe(11);
-      expect(count$.version).toBeGreaterThan(version);
-
-      version = count$.version;
-      primaryCount$.value++;
-      expect(count$.value).toStrictEqual(11);
-      expect(count$.version).toBe(version);
-
-      version = count$.version;
-      secondaryCount$.value++;
-      expect(count$.value).toStrictEqual(12);
-      expect(count$.version).toBeGreaterThan(version);
-    });
-
     it('ignores stale property mutations after property reassignment', () => {
-      const state$ = Tree.from({ nested: { value: 0 } });
+      const state$ = Cursor.of({ nested: { value: 0 } });
       const nested$ = state$.get('nested');
       const value$ = nested$.get('value');
 
@@ -393,7 +390,7 @@ describe('Tree', () => {
     });
 
     it('ignores stale property mutations after owner is set to null', () => {
-      const state$ = Tree.from({ nested: { value: 0 } } as {
+      const state$ = Cursor.of({ nested: { value: 0 } } as {
         nested: { value: number } | null;
       });
       const nested$ = state$.get('nested');
@@ -410,31 +407,41 @@ describe('Tree', () => {
           return 1;
         }
       }
-      const state$ = Tree.from(new State());
+      const state$ = Cursor.of(new State());
       const id$ = state$.get('id');
       expect(() => {
         (id$ as any).value = 2;
-      }).toThrow('Cannot set property value');
+      }).toThrow("Cannot assign to read only property 'id'");
+    });
+
+    it('throws when committing a nested mutation through a read-only accessor', () => {
+      const state = {
+        _counter: { count: 0 },
+        get counter() {
+          return this._counter;
+        },
+      };
+      const state$ = Cursor.of(state);
+      const counter$ = state$.get('counter');
+      const count$ = counter$.get('count');
+
+      count$.value++;
+      expect(() => {
+        state$.value;
+      }).toThrow("Cannot assign to read only property 'counter'");
     });
   });
 
   describe('delete()', () => {
     it('deletes a property of the owner', () => {
-      const state$ = Tree.from({ a: 0, b: 1 } as Record<string, number>);
+      const state$ = Cursor.of({ a: 0, b: 1 } as Record<string, number>);
 
       state$.get('a').delete();
       expect(state$.value).toStrictEqual({ b: 1 });
     });
 
-    it('does nothing when the root owner is deleted', () => {
-      const state$ = Tree.from({ a: 0, b: 1 } as Record<string, number>);
-
-      state$.delete();
-      expect(state$.value).toStrictEqual({ a: 0, b: 1 });
-    });
-
     it('notifies when a property is deleted', () => {
-      const state$ = Tree.from({ a: 0, b: 1 } as Record<string, number>);
+      const state$ = Cursor.of({ a: 0, b: 1 } as Record<string, number>);
       const callback = vi.fn();
 
       state$.subscribe(callback);
@@ -443,45 +450,55 @@ describe('Tree', () => {
       expect(callback).toHaveBeenCalledOnce();
       expect(callback).toHaveBeenCalledWith({
         source: expect.any(Signal),
-        path: { key: 'a', rest: null },
+        path: { head: 'a', tail: null },
+        oldValue: 0,
+        newValue: undefined,
       });
+    });
+
+    it('throws when trying to delete the root', () => {
+      const state$ = Cursor.of({ a: 0, b: 1 } as Record<string, number>);
+
+      expect(() => {
+        state$.delete();
+      }).toThrow("Cannot delete property 'null'");
     });
   });
 
   describe('scope()', () => {
     it('returns the same primitive value of the state', () => {
-      const state$ = Tree.from(123);
+      const state$ = Cursor.of(123);
       const state = state$.scope((state) => state);
       expect(state).toBe(123);
     });
 
     it('returns the same primitive value for properties', () => {
-      const state$ = Tree.from({ value: 123 });
+      const state$ = Cursor.of({ value: 123 });
       const state = state$.scope((state) => state.value);
       expect(state).toBe(123);
     });
 
     it('returns a new primitive value when changed', () => {
-      const state$ = Tree.from({ count: 0 });
+      const state$ = Cursor.of({ count: 0 });
       const count = state$.scope((state) => ++state.count);
       expect(count).toBe(1);
     });
 
     it('returns the same object reference of the state', () => {
-      const state$ = Tree.from({ value: 123 });
+      const state$ = Cursor.of({ value: 123 });
       const state = state$.scope((state) => unwrap(state));
       expect(state).toBe(state$.value);
     });
 
     it('returns the same object reference for properties', () => {
-      const state$ = Tree.from({ nested: { value: 123 } });
+      const state$ = Cursor.of({ nested: { value: 123 } });
       const state = state$.scope((state) => unwrap(state.nested));
       expect(state).toBe(state$.value.nested);
     });
 
     it('returns a new object when the object is modified', () => {
       const initialState = { count: 0 };
-      const state$ = Tree.from(initialState);
+      const state$ = Cursor.of(initialState);
       const state = state$.scope((state) => {
         state.count++;
         return unwrap(state);
@@ -491,7 +508,7 @@ describe('Tree', () => {
     });
 
     it('returns a computed value via getter', () => {
-      const state$ = Tree.from({
+      const state$ = Cursor.of({
         count: 0,
         get doubledCount() {
           return this.count * 2;
@@ -505,7 +522,7 @@ describe('Tree', () => {
     });
 
     it('returns a computed value via getter returning object', () => {
-      const state$ = Tree.from({
+      const state$ = Cursor.of({
         counter: { count: 0 },
         get doubledCounter() {
           return { count: this.counter.count * 2 };
@@ -519,12 +536,12 @@ describe('Tree', () => {
     });
 
     it('returns object keys via proxy', () => {
-      const state$ = Tree.from({ a: 0, b: 1 });
+      const state$ = Cursor.of({ a: 0, b: 1 });
       expect(state$.scope(Object.keys)).toStrictEqual(['a', 'b']);
     });
 
     it('returns array keys via proxy', () => {
-      const state$ = Tree.from([] as number[]);
+      const state$ = Cursor.of([] as number[]);
 
       state$.get(0).value = 0;
       state$.get(1).value = 2;
@@ -539,7 +556,7 @@ describe('Tree', () => {
           this.count++;
         }
       }
-      const state$ = Tree.from(new Counter());
+      const state$ = Cursor.of(new Counter());
 
       state$.scope((state) => {
         state.increment();
@@ -549,7 +566,7 @@ describe('Tree', () => {
     });
 
     it('mutates an object via setter', () => {
-      const state$ = Tree.from({
+      const state$ = Cursor.of({
         _count: 0,
         get count() {
           return this._count;
@@ -567,7 +584,7 @@ describe('Tree', () => {
     });
 
     it('mutates an array', () => {
-      const state$ = Tree.from([] as number[]);
+      const state$ = Cursor.of([] as number[]);
 
       state$.scope((state) => {
         state.push(0);
@@ -580,7 +597,7 @@ describe('Tree', () => {
     });
 
     it('filters a primitive array', () => {
-      const state$ = Tree.from({ items: [0, 1, 2, 3] });
+      const state$ = Cursor.of({ items: [0, 1, 2, 3] });
 
       state$.scope((state) => {
         state.items = state.items.filter((n) => n % 2 === 0);
@@ -590,7 +607,7 @@ describe('Tree', () => {
     });
 
     it('filters an object array', () => {
-      const state$ = Tree.from({
+      const state$ = Cursor.of({
         items: [{ value: 0 }, { value: 1 }, { value: 2 }, { value: 3 }],
       });
 
@@ -604,7 +621,7 @@ describe('Tree', () => {
     });
 
     it('adds a dynamic property', () => {
-      const state$ = Tree.from({} as Record<string, number>);
+      const state$ = Cursor.of({} as Record<string, number>);
 
       state$.scope((state) => {
         state['a'] = 0;
@@ -622,7 +639,7 @@ describe('Tree', () => {
     });
 
     it('deletes a property', () => {
-      const state$ = Tree.from({ a: 0, b: 1 } as Record<string, number>);
+      const state$ = Cursor.of({ a: 0, b: 1 } as Record<string, number>);
 
       state$.scope((state) => {
         delete state['a'];
@@ -639,7 +656,7 @@ describe('Tree', () => {
     });
 
     it('resets a deleted property', () => {
-      const state$ = Tree.from({ a: 0 } as Record<string, number>);
+      const state$ = Cursor.of({ a: 0 } as Record<string, number>);
 
       state$.scope((state) => {
         delete state['a'];
@@ -650,7 +667,7 @@ describe('Tree', () => {
     });
 
     it('revokes the proxy after call', () => {
-      const state$ = Tree.from({});
+      const state$ = Cursor.of({});
       const state = state$.scope((state) => state);
       expect(() => Object.getPrototypeOf(state)).toThrow(
         "Cannot perform 'getPrototypeOf' on a proxy that has been revoked",
@@ -658,7 +675,7 @@ describe('Tree', () => {
     });
 
     it('revokes the nested proxy after call', () => {
-      const state$ = Tree.from({ nested: {} });
+      const state$ = Cursor.of({ nested: {} });
       const nested = state$.scope((state) => state.nested);
       expect(() => Object.getPrototypeOf(nested)).toThrow(
         "Cannot perform 'getPrototypeOf' on a proxy that has been revoked",
@@ -666,7 +683,7 @@ describe('Tree', () => {
     });
 
     it('throws when trying to set a read-only property', () => {
-      const state$ = Tree.from({
+      const state$ = Cursor.of({
         count: 0,
         get doubledCount() {
           return this.count * 2;
@@ -676,42 +693,31 @@ describe('Tree', () => {
         state$.scope((state) => {
           (state as any).doubledCount = 11;
         }),
-      ).toThrow(
-        "'set' on proxy: trap returned falsish for property 'doubledCount'",
-      );
+      ).toThrow("Cannot assign to read only property 'doubledCount'");
     });
 
     it('throws when trying to set a frozen property', () => {
-      const state$ = Tree.from(Object.freeze({ count: 0 }));
+      const state$ = Cursor.of(Object.freeze({ count: 0 }));
       expect(() =>
         state$.scope((state: any) => {
           state.count++;
         }),
-      ).toThrow("'set' on proxy: trap returned falsish for property 'count'");
+      ).toThrow("Cannot assign to read only property 'count'");
     });
 
     it('throws when trying to delete a frozen property', () => {
-      const state$ = Tree.from(Object.freeze({ count: 0 }));
+      const state$ = Cursor.of(Object.freeze({ count: 0 }));
       expect(() =>
         state$.scope((state: any) => {
           delete state.count;
         }),
-      ).toThrow(
-        "'deleteProperty' on proxy: trap returned falsish for property 'count'",
-      );
-    });
-  });
-
-  describe('asShallow()', () => {
-    it('returns a ShallowTree', () => {
-      const state$ = Tree.from({ count: 0 });
-      expect(state$.asShallow()).toBeInstanceOf(ShallowTree);
+      ).toThrow("Cannot delete property 'count'");
     });
   });
 
   describe('subscribe()', () => {
     it('notifies on root value change', () => {
-      const state$ = Tree.from({ count: 0 });
+      const state$ = Cursor.of({ count: 0 });
       const callback = vi.fn();
 
       state$.subscribe(callback);
@@ -727,7 +733,7 @@ describe('Tree', () => {
     });
 
     it('notifies on property change', () => {
-      const state$ = Tree.from({ items: [{ id: 1 }] });
+      const state$ = Cursor.of({ items: [{ id: 1 }] });
       const callback = vi.fn();
 
       state$.subscribe(callback);
@@ -738,8 +744,8 @@ describe('Tree', () => {
       expect(callback).toHaveBeenCalledWith({
         source: expect.any(Signal),
         path: {
-          key: 'items',
-          rest: { key: '0', rest: { key: 'id', rest: null } },
+          head: 'items',
+          tail: { head: '0', tail: { head: 'id', tail: null } },
         },
         oldValue: 1,
         newValue: 2,
@@ -747,7 +753,7 @@ describe('Tree', () => {
     });
 
     it('notifies on nested property change', () => {
-      const state$ = Tree.from({ nested: { value: 1 } });
+      const state$ = Cursor.of({ nested: { value: 1 } });
       const callback = vi.fn();
 
       state$.subscribe(callback);
@@ -764,20 +770,20 @@ describe('Tree', () => {
       });
       expect(callback).toHaveBeenCalledWith({
         source: expect.any(Signal),
-        path: { key: 'value', rest: null },
+        path: { head: 'value', tail: null },
         oldValue: 1,
         newValue: 2,
       });
       expect(callback).toHaveBeenCalledWith({
         source: expect.any(Signal),
-        path: { key: 'nested', rest: { key: 'value', rest: null } },
+        path: { head: 'nested', tail: { head: 'value', tail: null } },
         oldValue: 1,
         newValue: 2,
       });
     });
 
     it('notifies when nested property is deleted', () => {
-      const state$ = Tree.from({
+      const state$ = Cursor.of({
         nested: { a: 1, b: 2 } as Record<string, number>,
       });
       const callback = vi.fn();
@@ -791,16 +797,20 @@ describe('Tree', () => {
       expect(callback).toHaveBeenCalledTimes(2);
       expect(callback).toHaveBeenCalledWith({
         source: expect.any(Signal),
-        path: { key: 'a', rest: null },
+        path: { head: 'a', tail: null },
+        oldValue: 1,
+        newValue: undefined,
       });
       expect(callback).toHaveBeenCalledWith({
         source: expect.any(Signal),
-        path: { key: 'nested', rest: { key: 'a', rest: null } },
+        path: { head: 'nested', tail: { head: 'a', tail: null } },
+        oldValue: 1,
+        newValue: undefined,
       });
     });
 
     it('does not invoke unsubscribed callback', () => {
-      const state$ = Tree.from({ count: 0 });
+      const state$ = Cursor.of({ count: 0 });
       const callback = vi.fn();
       const unsubscribe = state$.subscribe(callback);
 
@@ -812,11 +822,77 @@ describe('Tree', () => {
   });
 });
 
-describe('ShallowTree', () => {
+describe('Cursor.asAutoTracked()', () => {
+  describe('get value()', () => {
+    it('reflects mutations to the tracked value', () => {
+      const state = {
+        count: 0,
+      };
+      const state$ = Cursor.of(state);
+      const count$ = state$.get('count');
+      const trackedCount$ = count$.asAutoTracked();
+
+      const version = count$.version;
+      count$.value++;
+      expect(trackedCount$.value).toBe(1);
+      expect(trackedCount$.version).toBeGreaterThan(version);
+    });
+
+    it('reflects nested mutations through the tracked cursor', () => {
+      const state = {
+        counter: { count: 0 },
+      };
+      const state$ = Cursor.of(state);
+      const counter$ = state$.get('counter');
+      const count$ = counter$.get('count');
+      const trackedCounter$ = counter$.asAutoTracked();
+
+      const version = trackedCounter$.version;
+      count$.value++;
+      expect(counter$.value).toStrictEqual({ count: 1 });
+      expect(trackedCounter$.value).toStrictEqual({ count: 1 });
+      expect(trackedCounter$.version).toBeGreaterThan(version);
+    });
+
+    it('reflects mutations for a read-only accessor with conditional dependencies', () => {
+      const state = {
+        condition: true,
+        primaryCount: 0,
+        secondaryCount: 10,
+        get count() {
+          return this.condition ? this.primaryCount : this.secondaryCount;
+        },
+      };
+      const state$ = Cursor.of(state);
+      const condition$ = state$.get('condition');
+      const primaryCount$ = state$.get('primaryCount');
+      const secondaryCount$ = state$.get('secondaryCount');
+      const count$ = state$.get('count').asAutoTracked();
+
+      let version = count$.version;
+      condition$.value = false;
+      secondaryCount$.value++;
+      expect(count$.value).toBe(11);
+      expect(count$.version).toBeGreaterThan(version);
+
+      version = count$.version;
+      primaryCount$.value++;
+      expect(count$.value).toStrictEqual(11);
+      expect(count$.version).toBe(version);
+
+      version = count$.version;
+      secondaryCount$.value++;
+      expect(count$.value).toStrictEqual(12);
+      expect(count$.version).toBeGreaterThan(version);
+    });
+  });
+});
+
+describe('Cursor.asShallow()', () => {
   describe('get value()', () => {
     it('returns the current value without commit', () => {
       const initialState = { count: 0 };
-      const state$ = Tree.from(initialState);
+      const state$ = Cursor.of(initialState);
       const shallow$ = state$.asShallow();
 
       state$.get('count').value = 5;
@@ -828,7 +904,7 @@ describe('ShallowTree', () => {
     });
 
     it('returns the assigned value without cloning', () => {
-      const state$ = Tree.from({ count: 0 });
+      const state$ = Cursor.of({ count: 0 });
       const nextState = { count: 10 };
       state$.value = nextState;
       expect(state$.asShallow().value).toBe(nextState);
@@ -837,7 +913,7 @@ describe('ShallowTree', () => {
 
   describe('get version()', () => {
     it('delegates to the underlying signal', () => {
-      const state$ = Tree.from({ count: 0 });
+      const state$ = Cursor.of({ count: 0 });
       const shallow$ = state$.asShallow();
 
       let version = shallow$.version;
@@ -853,7 +929,7 @@ describe('ShallowTree', () => {
 
   describe('subscribe()', () => {
     it('notifies on root value assignment', () => {
-      const state$ = Tree.from({ count: 0 });
+      const state$ = Cursor.of({ count: 0 });
       const callback = vi.fn();
 
       state$.asShallow().subscribe(callback);
@@ -868,7 +944,7 @@ describe('ShallowTree', () => {
     });
 
     it('does not notify on nested property changes', () => {
-      const state$ = Tree.from({ nested: { value: 1 } });
+      const state$ = Cursor.of({ nested: { value: 1 } });
       const callback = vi.fn();
 
       state$.asShallow().subscribe(callback);
@@ -877,7 +953,7 @@ describe('ShallowTree', () => {
     });
 
     it('does not notify after unsubscribing', () => {
-      const state$ = Tree.from({ count: 0 });
+      const state$ = Cursor.of({ count: 0 });
       const callback = vi.fn();
       const unsubscribe = state$.asShallow().subscribe(callback);
 

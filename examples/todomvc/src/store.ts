@@ -1,4 +1,4 @@
-import { Tree } from 'barebind/addons/signal';
+import { Cursor } from 'barebind/addons/signal';
 
 export interface Todo {
   id: string;
@@ -31,10 +31,10 @@ export class TodoState {
 }
 
 export class TodoStore {
-  readonly state$: Tree<TodoState>;
+  readonly state$: Cursor<TodoState>;
 
   constructor(initialState: TodoState) {
-    this.state$ = Tree.from(initialState);
+    this.state$ = Cursor.of(initialState);
   }
 
   addTodo(title: string): void {

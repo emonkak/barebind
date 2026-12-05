@@ -21,17 +21,15 @@ const SignalObserver = createComponent(function SignalObserver({
   return this.use(signal);
 });
 
-export type Path = { key: PathKey; rest: Path } | null;
-
-export type PathKey = string | symbol;
+export type Path = { head: PropertyKey; tail: Path } | null;
 
 export type InvalidationCallback = (event: InvalidationEvent) => void;
 
 export interface InvalidationEvent {
   readonly source: Signal<unknown>;
   readonly path: Path;
-  readonly oldValue?: unknown;
-  readonly newValue?: unknown;
+  readonly oldValue: unknown;
+  readonly newValue: unknown;
 }
 
 export type Unsubscribe = () => void;

@@ -7,7 +7,9 @@ export interface MainProps {}
 
 export const Main = createComponent(function Main(_props: MainProps) {
   const store = this.inject(TodoStore);
-  const visibleTodos = this.use(store.state$.get('visibleTodos'));
+  const visibleTodos = this.use(
+    store.state$.get('visibleTodos').asAutoTracked(),
+  );
 
   const handleToggleAll = () => {
     store.toggleAllTodos();
