@@ -12,14 +12,14 @@ import {
 
 const UNWRAP_TAG = Symbol();
 
-const NO_FLAGS /*                   */ = 0;
 const FLAG_NEEDS_COMMIT /*          */ = 0b0000001;
 const FLAG_PENDING_VALUE /*         */ = 0b0000010;
 const FLAG_DIRTY_VALUE /*           */ = 0b0000011;
 const FLAG_CONFIGURABLE_PROPERTY /* */ = 0b0000100;
 const FLAG_ENUMERABLE_PROPERTY /*   */ = 0b0001000;
 const FLAG_WRITABLE_PROPERTY /*     */ = 0b0010000;
-const FLAG_DYNAMIC_PROPERTY /*      */ = 0b0100000;
+const FLAG_ADDED_PROPERTY /*        */ = 0b0100000;
+const FLAG_DYNAMIC_PROPERTY /*      */ = 0b0111100;
 const FLAG_DELETED_PROPERTY /*      */ = 0b1000000;
 
 type Get<T, K extends keyof T, P = PropertyKey> = P extends keyof T
@@ -45,7 +45,7 @@ export class Tree<T> extends Signal<T> {
   _children: Map<PathKey, Tree<unknown>> | null = null;
 
   static from<T>(value: T): Tree<T> {
-    return new Tree(new Atom(value), null, null, NO_FLAGS);
+    return new Tree(new Atom(value), null, null, 0);
   }
 
   constructor(
@@ -193,16 +193,16 @@ function createDraft<T>(
     },
     getOwnPropertyDescriptor(target, key) {
       const child = getChild(tree, target, key);
-      if (child._flags & FLAG_DELETED_PROPERTY) {
-        return undefined;
-      }
-      if (child._flags & FLAG_DYNAMIC_PROPERTY) {
+      if (child._flags & FLAG_ADDED_PROPERTY) {
         return {
           value: child._source.value,
           writable: true,
           enumerable: true,
           configurable: true,
         };
+      }
+      if (child._flags & FLAG_DELETED_PROPERTY) {
+        return undefined;
       }
       return Reflect.getOwnPropertyDescriptor(target, key);
     },
@@ -227,20 +227,20 @@ function createDraft<T>(
       const baseKeys = Reflect.ownKeys(target);
       if (tree._children !== null) {
         const deletedKeys: PathKey[] = [];
-        const dynamicKeys: PathKey[] = [];
+        const addedKeys: PathKey[] = [];
         for (const [key, child] of tree._children.entries()) {
-          if (child._flags & FLAG_DELETED_PROPERTY) {
+          if (child._flags & FLAG_ADDED_PROPERTY) {
+            addedKeys.push(key);
+          } else if (child._flags & FLAG_DELETED_PROPERTY) {
             deletedKeys.push(key);
-          } else if (child._flags & FLAG_DYNAMIC_PROPERTY) {
-            dynamicKeys.push(key);
           }
         }
-        if (deletedKeys.length > 0 || dynamicKeys.length > 0) {
+        if (deletedKeys.length > 0 || addedKeys.length > 0) {
           const derivedKeys = new Set(baseKeys);
           for (const key of deletedKeys) {
             derivedKeys.delete(key);
           }
-          for (const key of dynamicKeys) {
+          for (const key of addedKeys) {
             derivedKeys.add(key);
           }
           return [...derivedKeys];
@@ -321,7 +321,7 @@ function getPropertyDescriptor(
 }
 
 function getPropertyFlags(descriptor: PropertyDescriptor): number {
-  let flags = NO_FLAGS;
+  let flags = 0;
   if (descriptor.configurable) {
     flags |= FLAG_CONFIGURABLE_PROPERTY;
   }
@@ -350,25 +350,16 @@ function resolveChild<T>(
   key: PathKey,
 ): Tree<unknown> {
   const descriptor = getPropertyDescriptor(target, key);
+  let source: Signal<unknown>;
+  let flags: number;
 
   if (descriptor === undefined) {
-    return new Tree(
-      new Atom<unknown>(undefined),
-      tree,
-      key,
-      FLAG_CONFIGURABLE_PROPERTY |
-        FLAG_ENUMERABLE_PROPERTY |
-        FLAG_WRITABLE_PROPERTY |
-        FLAG_DYNAMIC_PROPERTY,
-    );
-  }
-
-  const { get, set, value } = descriptor;
-  const flags = getPropertyFlags(descriptor);
-
-  if (get !== undefined && set !== undefined) {
-    return new Tree(
-      new Accessor(
+    source = new Atom(undefined);
+    flags = FLAG_DYNAMIC_PROPERTY;
+  } else {
+    const { get, set, value } = descriptor;
+    if (get !== undefined && set !== undefined) {
+      source = new Accessor(
         () => {
           const { proxy, revoke } = createDraft(tree, target);
           try {
@@ -385,16 +376,9 @@ function resolveChild<T>(
             revoke();
           }
         },
-      ),
-      tree,
-      key,
-      flags,
-    );
-  }
-
-  if (get !== undefined) {
-    return new Tree(
-      new Computed((track) => {
+      );
+    } else if (get !== undefined) {
+      source = new Computed((track) => {
         const { proxy, revoke } = createDraft(
           tree,
           target,
@@ -409,14 +393,14 @@ function resolveChild<T>(
         } finally {
           revoke();
         }
-      }),
-      tree,
-      key,
-      flags,
-    );
+      });
+    } else {
+      source = new Atom(value);
+    }
+    flags = getPropertyFlags(descriptor);
   }
 
-  return new Tree(new Atom(value), tree, key, flags);
+  return new Tree(source, tree, key, flags);
 }
 
 function setPendingValue<T>(tree: Tree<T>, newValue: T): void {
