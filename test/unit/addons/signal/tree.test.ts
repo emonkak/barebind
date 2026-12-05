@@ -532,7 +532,7 @@ describe('Tree', () => {
       expect(state$.scope(Object.keys)).toStrictEqual(['0', '1']);
     });
 
-    it('mutates an class instance via methods', () => {
+    it('mutates a class instance via methods', () => {
       class Counter {
         count = 0;
         increment() {
@@ -546,6 +546,24 @@ describe('Tree', () => {
       });
 
       expect(state$.value.count).toBe(1);
+    });
+
+    it('mutates an object via setter', () => {
+      const state$ = Tree.from({
+        _count: 0,
+        get count() {
+          return this._count;
+        },
+        set count(count) {
+          this._count = count;
+        },
+      });
+
+      state$.scope((state) => {
+        state.count++;
+      });
+
+      expect(state$.value).toStrictEqual({ _count: 1, count: 1 });
     });
 
     it('mutates an array', () => {

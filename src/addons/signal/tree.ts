@@ -328,7 +328,7 @@ function getPropertyFlags(descriptor: PropertyDescriptor): number {
   if (descriptor.enumerable) {
     flags |= FLAG_ENUMERABLE_PROPERTY;
   }
-  if (descriptor.writable) {
+  if (descriptor.writable ?? descriptor.set) {
     flags |= FLAG_WRITABLE_PROPERTY;
   }
   return flags;
