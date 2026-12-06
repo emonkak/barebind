@@ -18,8 +18,7 @@ describe('Computed', () => {
       const first = new Atom(1);
       const second = new Atom(2);
       const computation = vi.fn(
-        (track: <S extends Signal<any>>(signal: S) => S) =>
-          track(first).value + track(second).value,
+        (get: <T>(signal: Signal<T>) => T) => get(first) + get(second),
       );
       const computed = new Computed(computation);
 
@@ -32,8 +31,7 @@ describe('Computed', () => {
       const first = new Atom(1);
       const second = new Atom(2);
       const computation = vi.fn(
-        (track: <S extends Signal<any>>(signal: S) => S) =>
-          track(first).value + track(second).value,
+        (get: <T>(signal: Signal<T>) => T) => get(first) + get(second),
       );
       const computed = new Computed(computation);
 
@@ -53,8 +51,8 @@ describe('Computed', () => {
       const left = new Atom(1);
       const right = new Atom(2);
       const computation = vi.fn(
-        (track: <S extends Signal<any>>(signal: S) => S) =>
-          track(flag).value ? track(left).value : track(right).value,
+        (get: <S extends Signal<any>>(signal: S) => S) =>
+          get(flag) ? get(left) : get(right),
       );
       const computed = new Computed(computation);
 
@@ -76,8 +74,8 @@ describe('Computed', () => {
 
     it('follows sources through nested computed signals', () => {
       const base = new Atom(1);
-      const doubled = new Computed((track) => track(base).value * 2);
-      const plusOne = new Computed((track) => track(doubled).value + 1);
+      const doubled = new Computed((get) => get(base) * 2);
+      const plusOne = new Computed((get) => get(doubled) + 1);
 
       expect(plusOne.value).toBe(3);
 
@@ -106,9 +104,7 @@ describe('Computed', () => {
     it('increments the version when the dependent signal changes', () => {
       const first = new Atom(1);
       const second = new Atom(2);
-      const computed = new Computed(
-        (track) => track(first).value + track(second).value,
-      );
+      const computed = new Computed((get) => get(first) + get(second));
 
       computed.value;
 
@@ -124,7 +120,7 @@ describe('Computed', () => {
     it('does not change when an unrelated signal changes', () => {
       const source = new Atom(1);
       const unrelated = new Atom(2);
-      const computed = new Computed((track) => track(source).value);
+      const computed = new Computed((get) => get(source));
 
       computed.value;
       const version = computed.version;
@@ -138,7 +134,7 @@ describe('Computed', () => {
 
     it('changes even when the computed value stays the same', () => {
       const source = new Atom(1);
-      const computed = new Computed((track) => track(source).value % 2);
+      const computed = new Computed((get) => get(source) % 2);
 
       expect(computed.value).toBe(1);
       const version = computed.version;
@@ -152,7 +148,7 @@ describe('Computed', () => {
   describe('subscribe()', () => {
     it('does not invoke the callback before the value has been read', () => {
       const source = new Atom(1);
-      const computed = new Computed((track) => track(source).value * 2);
+      const computed = new Computed((get) => get(source) * 2);
       const callback = vi.fn();
 
       computed.subscribe(callback);
@@ -163,7 +159,7 @@ describe('Computed', () => {
 
     it('invokes the callback when a source changes after the value is read', () => {
       const source = new Atom(1);
-      const computed = new Computed((track) => track(source).value * 2);
+      const computed = new Computed((get) => get(source) * 2);
       const callback = vi.fn();
 
       computed.subscribe(callback);
@@ -184,7 +180,7 @@ describe('Computed', () => {
 
     it('invokes the callback when a source changes after subscribing to a read value', () => {
       const source = new Atom(1);
-      const computed = new Computed((track) => track(source).value * 2);
+      const computed = new Computed((get) => get(source) * 2);
       const callback = vi.fn();
 
       computed.value;
@@ -197,9 +193,7 @@ describe('Computed', () => {
     it('invokes the callback for each source update', () => {
       const first = new Atom(1);
       const second = new Atom(2);
-      const computed = new Computed(
-        (track) => track(first).value + track(second).value,
-      );
+      const computed = new Computed((get) => get(first) + get(second));
       const callback = vi.fn();
 
       computed.value;
@@ -226,9 +220,7 @@ describe('Computed', () => {
 
     it('invokes the callback only once when the same signal is read multiple times', () => {
       const source = new Atom(1);
-      const computed = new Computed(
-        (track) => track(source).value + track(source).value,
-      );
+      const computed = new Computed((get) => get(source) + get(source));
       const callback = vi.fn();
 
       computed.value;
@@ -241,7 +233,7 @@ describe('Computed', () => {
     it('does not invoke the callback when a signal that was not read changes', () => {
       const tracked = new Atom(1);
       const untracked = new Atom(2);
-      const computed = new Computed((track) => track(tracked).value);
+      const computed = new Computed((get) => get(tracked));
       const callback = vi.fn();
 
       computed.value;
@@ -255,8 +247,8 @@ describe('Computed', () => {
       const flag = new Atom(true);
       const left = new Atom(1);
       const right = new Atom(2);
-      const computed = new Computed((track) =>
-        track(flag).value ? track(left).value : track(right).value,
+      const computed = new Computed((get) =>
+        get(flag) ? get(left) : get(right),
       );
       const callback = vi.fn();
 
@@ -283,8 +275,8 @@ describe('Computed', () => {
       const flag = new Atom(true);
       const left = new Atom(1);
       const right = new Atom(2);
-      const computed = new Computed((track) =>
-        track(flag).value ? track(left).value : track(right).value,
+      const computed = new Computed((get) =>
+        get(flag) ? get(left) : get(right),
       );
       const callback = vi.fn();
 
@@ -301,8 +293,8 @@ describe('Computed', () => {
 
     it('follows sources through nested computed signals', () => {
       const base = new Atom(1);
-      const doubled = new Computed((track) => track(base).value * 2);
-      const plusOne = new Computed((track) => track(doubled).value + 1);
+      const doubled = new Computed((get) => get(base) * 2);
+      const plusOne = new Computed((get) => get(doubled) + 1);
       const callback = vi.fn();
 
       plusOne.value;
@@ -321,7 +313,7 @@ describe('Computed', () => {
 
     it('stops invoking the callback after unsubscribe', () => {
       const source = new Atom(1);
-      const computed = new Computed((track) => track(source).value * 2);
+      const computed = new Computed((get) => get(source) * 2);
       const callback = vi.fn();
 
       computed.value;
@@ -334,8 +326,8 @@ describe('Computed', () => {
 
     it('stops invoking the callback after unsubscribe from a nested computed signal', () => {
       const base = new Atom(1);
-      const doubled = new Computed((track) => track(base).value * 2);
-      const plusOne = new Computed((track) => track(doubled).value + 1);
+      const doubled = new Computed((get) => get(base) * 2);
+      const plusOne = new Computed((get) => get(doubled) + 1);
       const callback = vi.fn();
 
       plusOne.value;
