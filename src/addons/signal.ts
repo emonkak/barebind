@@ -3,6 +3,7 @@ export { Atom } from './signal/atom.js';
 export { Computed } from './signal/computed.js';
 export { Cursor, unwrap } from './signal/cursor.js';
 export { Derived } from './signal/derived.js';
+export { Shallow } from './signal/shallow.js';
 export {
   type InvalidationCallback,
   type InvalidationEvent,

@@ -1,10 +1,8 @@
 import { Computed } from './computed.js';
 import {
-  type InvalidationCallback,
   type InvalidationEvent,
-  Signal,
+  type Signal,
   type Track,
-  type Unsubscribe,
   WritableSignal,
 } from './signal.js';
 
@@ -75,10 +73,6 @@ export class Cursor<T> extends WritableSignal<T> {
 
   asAutoTracked(): Signal<T> {
     return new Computed((track) => track(this).commit(track));
-  }
-
-  asShallow(): Signal<T> {
-    return new Shallow(this);
   }
 
   override commit(track?: Track): T {
@@ -212,31 +206,6 @@ export class Cursor<T> extends WritableSignal<T> {
         callEach(revokes);
       }
     }
-  }
-}
-
-class Shallow<T> extends Signal<T> {
-  private readonly _cursor: Cursor<T>;
-
-  constructor(cursor: Cursor<T>) {
-    super();
-    this._cursor = cursor;
-  }
-
-  get value(): T {
-    return this._cursor.read();
-  }
-
-  get version(): number {
-    return this._cursor.version;
-  }
-
-  subscribe(callback: InvalidationCallback): Unsubscribe {
-    return this._cursor.subscribe((event) => {
-      if (event.path === null) {
-        callback(event);
-      }
-    });
   }
 }
 
