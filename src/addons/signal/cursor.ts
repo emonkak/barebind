@@ -281,7 +281,7 @@ function createProxy<T>(
     },
     get(target, key) {
       if (key === UNWRAP_TAG) {
-        return commit(cursor);
+        return target;
       }
       const child = track(getChild(cursor, target, key));
       if (child._flags & FLAG_DELETED_PROPERTY) {

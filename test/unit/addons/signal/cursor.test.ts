@@ -496,15 +496,15 @@ describe('Cursor', () => {
       expect(state).toBe(state$.value.nested);
     });
 
-    it('returns a new object when the object is modified', () => {
-      const initialState = { count: 0 };
-      const state$ = Cursor.of(initialState);
-      const state = state$.scope((state) => {
-        state.count++;
-        return unwrap(state);
-      });
-      expect(state).not.toBe(initialState);
-      expect(state).toStrictEqual({ count: 1 });
+    it('returns the same object even when the object is modified', () => {
+      const state = { count: 0 };
+      const state$ = Cursor.of(state);
+      expect(
+        state$.scope((state) => {
+          state.count++;
+          return state;
+        }),
+      ).toBe(state);
     });
 
     it('returns a computed value via getter', () => {
@@ -566,6 +566,18 @@ describe('Cursor', () => {
           state,
         })),
       ).toStrictEqual({ state: {} });
+    });
+
+    it('swaps nested object properties via proxies', () => {
+      const state$ = Cursor.of({ a: { id: 'a' }, b: { id: 'b' } });
+
+      state$.scope((state) => {
+        const tmp = state.a;
+        state.a = state.b;
+        state.b = tmp;
+        return state;
+      });
+      expect(state$.value).toStrictEqual({ a: { id: 'b' }, b: { id: 'a' } });
     });
 
     it('mutates a class instance via methods', () => {
