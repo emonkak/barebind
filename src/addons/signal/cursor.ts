@@ -317,9 +317,6 @@ function createProxy<T>(
       return true;
     },
     has(target, key) {
-      if (key === UNWRAP_TAG) {
-        return true;
-      }
       const child = cursor._children?.get(key);
       return child !== undefined
         ? !(track(child)._flags & FLAG_DELETED_PROPERTY)
@@ -357,8 +354,9 @@ function createProxy<T>(
 
 function finalize<T>(value: T): T {
   if (isNonPrimitive(value)) {
-    if (UNWRAP_TAG in value) {
-      value = value[UNWRAP_TAG] as T;
+    const rawValue = (value as any)[UNWRAP_TAG] as T | undefined;
+    if (rawValue !== undefined) {
+      value = rawValue;
     }
     for (const key of Reflect.ownKeys(value as object)) {
       const originalValue = (value as any)[key];
