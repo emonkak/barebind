@@ -121,9 +121,9 @@ export abstract class WritableSignal<T>
   }
 
   subscribe(callback: InvalidationCallback): Unsubscribe {
-    const node = this._callbacks.append(callback);
+    const subscription = this._callbacks.add(callback);
     return () => {
-      this._callbacks.delete(node);
+      this._callbacks.delete(subscription);
     };
   }
 

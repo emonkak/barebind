@@ -1,31 +1,24 @@
-export namespace LinkedList {
+namespace LinkedList {
   export interface Node<T> {
-    readonly value: T;
-    readonly prev: Node<T> | null;
-    readonly next: Node<T> | null;
-    readonly owner: LinkedList<T> | null;
+    value: T;
+    prev: LinkedList.Node<T> | null;
+    next: LinkedList.Node<T> | null;
+    owner: LinkedList<T> | null;
   }
-}
-
-interface InternalNode<T> {
-  value: T;
-  prev: InternalNode<T> | null;
-  next: InternalNode<T> | null;
-  owner: LinkedList<T> | null;
 }
 
 export class LinkedList<T> implements Iterable<T> {
-  private _head: InternalNode<T> | null = null;
-  private _tail: InternalNode<T> | null = null;
+  private _head: LinkedList.Node<T> | null = null;
+  private _tail: LinkedList.Node<T> | null = null;
 
   *[Symbol.iterator](): Generator<T> {
-    for (let node = this._head; node !== null; node = node.next) {
-      yield node.value;
+    for (let current = this._head; current !== null; current = current.next) {
+      yield current.value;
     }
   }
 
-  append(value: T): LinkedList.Node<T> {
-    const node: InternalNode<T> = {
+  add(value: T): LinkedList.Node<T> {
+    const node: LinkedList.Node<T> = {
       value,
       prev: this._tail,
       next: null,
@@ -33,37 +26,30 @@ export class LinkedList<T> implements Iterable<T> {
     };
     if (this._tail !== null) {
       this._tail.next = node;
-      this._tail = node;
     } else {
       this._head = node;
-      this._tail = node;
     }
+    this._tail = node;
     return node;
   }
 
   delete(node: LinkedList.Node<T>): boolean {
-    if (!isNodeOwned(node, this)) {
+    if (node.owner !== this) {
       return false;
     }
-    const { prev, next } = node;
-    if (prev !== null) {
-      prev.next = next;
+    if (node.prev !== null) {
+      node.prev.next = node.next;
     } else {
-      this._head = next;
+      this._head = node.next;
     }
-    if (next !== null) {
-      next.prev = prev;
+    if (node.next !== null) {
+      node.next.prev = node.prev;
     } else {
-      this._tail = prev;
+      this._tail = node.prev;
     }
+    node.prev = null;
+    node.next = null;
     node.owner = null;
     return true;
   }
-}
-
-function isNodeOwned<T>(
-  node: LinkedList.Node<T>,
-  owner: LinkedList<T>,
-): node is InternalNode<T> {
-  return node.owner === owner;
 }
