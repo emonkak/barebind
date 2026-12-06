@@ -1,4 +1,4 @@
-import { Atom } from './atom.js';
+import { LinkedList } from './linked-list.js';
 import {
   globalVersion,
   type InvalidationCallback,
@@ -13,9 +13,10 @@ const NO_RESULT = Symbol();
 
 export class Computed<T> extends Signal<T> {
   private readonly _computation: (track: Track) => T;
-  private readonly _dependencies: Atom<Set<Signal<unknown>>> = new Atom(
-    NO_DEPENDENCIES,
-  );
+  private readonly _trackers = new LinkedList<
+    (dependencies: Set<Signal<unknown>>) => void
+  >();
+  private _dependencies: Set<Signal<unknown>> = NO_DEPENDENCIES;
   private _memoizedResult: T | typeof NO_RESULT = NO_RESULT;
   private _memoizedVersion: number = globalVersion;
 
@@ -40,43 +41,47 @@ export class Computed<T> extends Signal<T> {
         return signal;
       });
       this._memoizedVersion = globalVersion;
-      this._dependencies.value = dependencies;
+      this._dependencies = dependencies;
+      for (const tracker of this._trackers) {
+        tracker(dependencies);
+      }
     }
     return this._memoizedResult;
   }
 
   get version(): number {
     let version = this._memoizedVersion;
-    for (const dependency of this._dependencies.value) {
+    for (const dependency of this._dependencies) {
       version = Math.max(version, dependency.version);
     }
     return version;
   }
 
   subscribe(callback: InvalidationCallback): Unsubscribe {
-    const dependencies = this._dependencies;
-    const innerSubscriptions = new Map<Signal<unknown>, Unsubscribe>();
-    for (const dependency of dependencies.value) {
-      innerSubscriptions.set(dependency, dependency.subscribe(callback));
+    const subscribedDependencies = new Map<Signal<unknown>, Unsubscribe>();
+    for (const dependency of this._dependencies) {
+      subscribedDependencies.set(dependency, dependency.subscribe(callback));
     }
-    const outerSubscription = dependencies.subscribe(() => {
-      const nextDependencies = dependencies.value;
-      for (const [currentDependency, innerSubscription] of innerSubscriptions) {
+    const trackerSubscription = this._trackers.add((nextDependencies) => {
+      for (const [
+        currentDependency,
+        unsubscribeDependency,
+      ] of subscribedDependencies) {
         if (!nextDependencies.has(currentDependency)) {
-          innerSubscription();
-          innerSubscriptions.delete(currentDependency);
+          unsubscribeDependency();
+          subscribedDependencies.delete(currentDependency);
         }
       }
       for (const nextDependency of nextDependencies) {
-        innerSubscriptions.getOrInsertComputed(nextDependency, () =>
+        subscribedDependencies.getOrInsertComputed(nextDependency, () =>
           nextDependency.subscribe(callback),
         );
       }
     });
     return () => {
-      outerSubscription();
-      for (const innerSubscription of innerSubscriptions.values()) {
-        innerSubscription();
+      this._trackers.delete(trackerSubscription);
+      for (const unsubscribeDependency of subscribedDependencies.values()) {
+        unsubscribeDependency();
       }
     };
   }
