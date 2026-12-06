@@ -42,7 +42,7 @@ export class Cursor<T> extends WritableSignal<T> {
   /** @internal */
   _children: Map<NormalizedKey, Cursor<unknown>> | undefined;
   /** @internal */
-  _sources: Set<Cursor<unknown>> | undefined;
+  _sources: Map<Cursor<unknown>, number> | undefined;
   /** @internal */
   _targets: Set<Cursor<unknown>> | undefined;
   /** @internal */
@@ -163,33 +163,29 @@ export class Cursor<T> extends WritableSignal<T> {
     if (!(flags & FLAG_READABLE_DESCRIPTOR)) {
       return undefined as T;
     }
-    if (flags & (FLAG_DATA_DESCRIPTOR | FLAG_MEMOIZED_VALUE)) {
-      return descriptor.value!;
-    }
-    const revokes: (() => void)[] = [];
-    const context = createProxy(
-      this._parent!,
-      descriptor.context!,
-      revokes,
-      (source) => {
-        if (this !== source) {
-          link(this, source);
-        }
-        return source;
-      },
-    );
-    if (this._sources !== undefined) {
-      for (const source of this._sources) {
-        unlink(this, source);
+    if (!(flags & (FLAG_MEMOIZED_VALUE | FLAG_DATA_DESCRIPTOR))) {
+      const revokes: (() => void)[] = [];
+      const version = this.version;
+      const context = createProxy(
+        this._parent!,
+        descriptor.context!,
+        revokes,
+        (source) => {
+          if (source !== this) {
+            (this._sources ??= new Map()).set(source, version);
+          }
+          return source;
+        },
+      );
+      try {
+        descriptor.value = finalize(descriptor.get!.call(context));
+      } finally {
+        callEach(revokes);
       }
+      reconcileSources(this as Cursor<unknown>, version);
+      this._flags |= FLAG_MEMOIZED_VALUE;
     }
-    try {
-      descriptor.value = finalize(descriptor.get!.call(context));
-    } finally {
-      callEach(revokes);
-    }
-    this._flags |= FLAG_MEMOIZED_VALUE;
-    return descriptor.value;
+    return descriptor.value!;
   }
 
   scope<TReturn>(callback: (value: T) => TReturn): TReturn {
@@ -243,7 +239,7 @@ function createProxy<T>(
   parent: Cursor<T>,
   target: T & object,
   revokes: (() => void)[],
-  track: <T>(source: Cursor<T>) => Cursor<T> = identity,
+  track: (source: Cursor<unknown>) => Cursor<unknown> = identity,
 ): T & object {
   const { proxy, revoke } = Proxy.revocable(target, {
     deleteProperty(target, key) {
@@ -414,13 +410,25 @@ function isNonPrimitive(value: unknown): value is object {
   );
 }
 
-function link<T, U>(target: Cursor<T>, source: Cursor<U>): void {
-  (target._sources ??= new Set()).add(source as Cursor<unknown>);
-  (source._targets ??= new Set()).add(target as Cursor<unknown>);
-}
-
 function normalizeKey(key: PropertyKey): NormalizedKey {
   return typeof key === 'number' ? key.toString() : key;
+}
+
+function reconcileSources(
+  target: Cursor<unknown>,
+  expectedVersion: number,
+): void {
+  const sources = target._sources;
+  if (sources !== undefined) {
+    for (const [source, version] of sources) {
+      if (version >= expectedVersion) {
+        (source._targets ??= new Set()).add(target);
+      } else {
+        source._targets!.delete(target);
+        sources.delete(source);
+      }
+    }
+  }
 }
 
 function shallowClone<T>(target: T): T {
@@ -430,9 +438,4 @@ function shallowClone<T>(target: T): T {
         Object.getPrototypeOf(target),
         Object.getOwnPropertyDescriptors(target),
       );
-}
-
-function unlink<T, U>(target: Cursor<T>, source: Cursor<U>): void {
-  target._sources!.delete(source as Cursor<unknown>);
-  source._targets!.delete(target as Cursor<unknown>);
 }
