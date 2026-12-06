@@ -1,9 +1,54 @@
 import { describe, expect, it, vi } from 'vitest';
 import { Atom } from '@/addons/signal/atom.js';
 import { Computed } from '@/addons/signal/computed.js';
+import { Cursor } from '@/addons/signal/cursor.js';
 import { globalVersion, type Track } from '@/addons/signal/signal.js';
 
 describe('Computed', () => {
+  describe('static track()', () => {
+    it('reflects mutations to the tracked value', () => {
+      const count$ = new Atom(0);
+      const trackedCount$ = Computed.track(count$);
+
+      const version = count$.version;
+      count$.value++;
+      expect(trackedCount$.value).toBe(1);
+      expect(trackedCount$.version).toBeGreaterThan(version);
+    });
+
+    it('reflects mutations for a read-only accessor with conditional dependencies', () => {
+      const state = {
+        condition: true,
+        primaryCount: 0,
+        secondaryCount: 10,
+        get count() {
+          return this.condition ? this.primaryCount : this.secondaryCount;
+        },
+      };
+      const state$ = Cursor.of(state);
+      const condition$ = state$.get('condition');
+      const primaryCount$ = state$.get('primaryCount');
+      const secondaryCount$ = state$.get('secondaryCount');
+      const count$ = Computed.track(state$.get('count'));
+
+      let version = count$.version;
+      condition$.value = false;
+      secondaryCount$.value++;
+      expect(count$.value).toBe(11);
+      expect(count$.version).toBeGreaterThan(version);
+
+      version = count$.version;
+      primaryCount$.value++;
+      expect(count$.value).toStrictEqual(11);
+      expect(count$.version).toBe(version);
+
+      version = count$.version;
+      secondaryCount$.value++;
+      expect(count$.value).toStrictEqual(12);
+      expect(count$.version).toBeGreaterThan(version);
+    });
+  });
+
   describe('get value()', () => {
     it('does not compute the value until it is read', () => {
       const computation = vi.fn(() => 1);

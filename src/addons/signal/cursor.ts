@@ -1,7 +1,5 @@
-import { Computed } from './computed.js';
 import {
   type InvalidationEvent,
-  type Signal,
   type Track,
   WritableSignal,
 } from './signal.js';
@@ -69,10 +67,6 @@ export class Cursor<T> extends WritableSignal<T> {
     this._key = key;
     this._parent = parent;
     this._flags = flags;
-  }
-
-  asAutoTracked(): Signal<T> {
-    return new Computed((track) => track(this).commit(track));
   }
 
   override commit(track?: Track): T {
