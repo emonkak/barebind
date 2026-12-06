@@ -37,8 +37,6 @@ export interface ReadableSignal<T> extends Signal<T> {
   read(): T;
 }
 
-export type Track = <S extends Signal<any>>(signal: S) => S;
-
 export type Unsubscribe = () => void;
 
 export abstract class Signal<T> implements Bindable, HookObject<T> {

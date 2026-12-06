@@ -1,5 +1,4 @@
 import { createComponent, html } from 'barebind';
-import { Computed } from 'barebind/addons/signal';
 import { TodoStore } from './store.js';
 import { TodoItem } from './todo-item.js';
 
@@ -7,15 +6,7 @@ export interface MainProps {}
 
 export const Main = createComponent(function Main(_props: MainProps) {
   const store = this.inject(TodoStore);
-  const visibleTodos = this.use(
-    this.useMemo(
-      () =>
-        new Computed((track) =>
-          store.state$.scope((state) => state.visibleTodos, { track }),
-        ),
-      [store.state$],
-    ),
-  );
+  const visibleTodos = this.use(store.state$.get('visibleTodos'));
 
   const handleToggleAll = () => {
     store.toggleAllTodos();

@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { Atom } from '@/addons/signal/atom.js';
 import { Computed } from '@/addons/signal/computed.js';
-import { globalVersion, type Track } from '@/addons/signal/signal.js';
+import { globalVersion, type Signal } from '@/addons/signal/signal.js';
 
 describe('Computed', () => {
   describe('get value()', () => {
@@ -18,7 +18,8 @@ describe('Computed', () => {
       const first = new Atom(1);
       const second = new Atom(2);
       const computation = vi.fn(
-        (track: Track) => track(first).value + track(second).value,
+        (track: <S extends Signal<any>>(signal: S) => S) =>
+          track(first).value + track(second).value,
       );
       const computed = new Computed(computation);
 
@@ -31,7 +32,8 @@ describe('Computed', () => {
       const first = new Atom(1);
       const second = new Atom(2);
       const computation = vi.fn(
-        (track: Track) => track(first).value + track(second).value,
+        (track: <S extends Signal<any>>(signal: S) => S) =>
+          track(first).value + track(second).value,
       );
       const computed = new Computed(computation);
 
@@ -50,8 +52,9 @@ describe('Computed', () => {
       const flag = new Atom(true);
       const left = new Atom(1);
       const right = new Atom(2);
-      const computation = vi.fn((track: Track) =>
-        track(flag).value ? track(left).value : track(right).value,
+      const computation = vi.fn(
+        (track: <S extends Signal<any>>(signal: S) => S) =>
+          track(flag).value ? track(left).value : track(right).value,
       );
       const computed = new Computed(computation);
 

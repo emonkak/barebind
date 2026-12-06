@@ -1,8 +1,4 @@
-import {
-  type InvalidationEvent,
-  type Track,
-  WritableSignal,
-} from './signal.js';
+import { type InvalidationEvent, WritableSignal } from './signal.js';
 
 const FLAG_NEEDS_COMMIT /*          */ = 0b000000001;
 const FLAG_PENDING_VALUE /*         */ = 0b000000010;
@@ -38,18 +34,18 @@ type NormalizedKey = string | symbol;
 
 type Primitive = bigint | string | number | symbol | null | undefined;
 
-interface ScopeOptions {
-  track?: Track;
-}
-
 export class Cursor<T> extends WritableSignal<T> {
   private readonly _descriptor: CursorDescriptor<T>;
   private readonly _key: NormalizedKey | null;
   private _parent: Cursor<unknown> | null;
   /** @internal */
-  _flags: number;
-  /** @internal */
   _children: Map<NormalizedKey, Cursor<unknown>> | undefined;
+  /** @internal */
+  _sources: Set<Cursor<unknown>> | undefined;
+  /** @internal */
+  _targets: Set<Cursor<unknown>> | undefined;
+  /** @internal */
+  _flags: number;
 
   static of<T>(value: T): Cursor<T> {
     return new Cursor(
@@ -73,8 +69,8 @@ export class Cursor<T> extends WritableSignal<T> {
     this._flags = flags;
   }
 
-  override commit(context?: object): T {
-    let value = this.read(context);
+  override commit(track?: <T>(source: Cursor<T>) => Cursor<T>): T {
+    let value = this.read(track);
     if (this._flags & FLAG_NEEDS_COMMIT) {
       value = shallowClone(value);
       for (const [key, child] of this._children!.entries()) {
@@ -144,9 +140,15 @@ export class Cursor<T> extends WritableSignal<T> {
       });
       parent._flags |= FLAG_DIRTY_VALUE;
     }
+    const targets = this._targets;
+    if (targets !== undefined) {
+      for (const target of targets) {
+        target.invalidate(event);
+      }
+    }
   }
 
-  read(context?: object): T {
+  read(track?: <T>(source: Cursor<T>) => Cursor<T>): T {
     const descriptor = this._descriptor;
     const flags = this._flags;
     if (!(flags & FLAG_READABLE_DESCRIPTOR)) {
@@ -154,25 +156,35 @@ export class Cursor<T> extends WritableSignal<T> {
     }
     if (flags & FLAG_DATA_DESCRIPTOR) {
       return descriptor.value!;
-    } else {
-      const revokes: (() => void)[] = [];
-      context ??= createProxy(this._parent!, descriptor.context!, revokes);
-      try {
-        return finalize(descriptor.get!.call(context));
-      } finally {
-        callEach(revokes);
+    }
+    const revokes: (() => void)[] = [];
+    const context = createProxy(
+      this._parent!,
+      descriptor.context!,
+      revokes,
+      (source) => {
+        track?.(source);
+        link(this, source);
+        return source;
+      },
+    );
+    if (this._sources !== undefined) {
+      for (const source of this._sources) {
+        unlink(this, source);
       }
+    }
+    try {
+      return finalize(descriptor.get!.call(context));
+    } finally {
+      callEach(revokes);
     }
   }
 
-  scope<TReturn>(
-    callback: (value: T) => TReturn,
-    { track }: ScopeOptions = {},
-  ): TReturn {
+  scope<TReturn>(callback: (value: T) => TReturn): TReturn {
     const value = this.read();
     if (isNonPrimitive(value)) {
       const revokes: (() => void)[] = [];
-      const proxy = createProxy(this, value, revokes, track);
+      const proxy = createProxy(this, value, revokes);
       try {
         return finalize(callback(proxy));
       } finally {
@@ -216,37 +228,37 @@ function callEach(fs: (() => void)[]): void {
 }
 
 function createProxy<T>(
-  cursor: Cursor<T>,
+  parent: Cursor<T>,
   target: T & object,
   revokes: (() => void)[],
-  track: Track = identity,
+  track: <T>(source: Cursor<T>) => Cursor<T> = identity,
 ): T & object {
   const { proxy, revoke } = Proxy.revocable(target, {
     deleteProperty(target, key) {
-      const child = track(getChild(cursor, target, key));
+      const child = track(getChild(parent, target, key));
       child.delete();
       return true;
     },
-    get(target, key, receiver) {
+    get(target, key) {
       if (key === UNWRAP_TAG) {
         return target;
       }
-      const child = track(getChild(cursor, target, key));
+      const child = track(getChild(parent, target, key));
       if (child._flags & FLAG_DELETED_PROPERTY) {
         return undefined;
       }
       if (child._flags & FLAG_ENUMERABLE_PROPERTY) {
-        const value = child.read(receiver);
+        const value = child.read(track);
         return isNonPrimitive(value)
           ? createProxy(child, value, revokes)
           : value;
       }
-      return child.commit(receiver);
+      return child.commit(track);
     },
     getOwnPropertyDescriptor(target, key) {
-      const child = track(getChild(cursor, target, key));
+      const child = track(getChild(parent, target, key));
       if (child._flags & FLAG_ADDED_PROPERTY) {
-        const value = child.read();
+        const value = child.commit(track);
         return {
           value,
           writable: true,
@@ -260,22 +272,22 @@ function createProxy<T>(
       return Reflect.getOwnPropertyDescriptor(target, key);
     },
     set(target, key, value) {
-      const child = track(getChild(cursor, target, key));
+      const child = track(getChild(parent, target, key));
       child.value = finalize(value);
       return true;
     },
     has(target, key) {
-      const child = cursor._children?.get(key);
+      const child = parent._children?.get(key);
       return child !== undefined
         ? !(track(child)._flags & FLAG_DELETED_PROPERTY)
         : Reflect.has(target, key);
     },
     ownKeys(target) {
       const baseKeys = Reflect.ownKeys(target);
-      if (cursor._children !== undefined) {
+      if (parent._children !== undefined) {
         const deletedKeys: NormalizedKey[] = [];
         const addedKeys: NormalizedKey[] = [];
-        for (const [key, child] of cursor._children.entries()) {
+        for (const [key, child] of parent._children.entries()) {
           if (child._flags & FLAG_DELETED_PROPERTY) {
             deletedKeys.push(key);
           } else if (child._flags & FLAG_ADDED_PROPERTY) {
@@ -322,8 +334,7 @@ function getChild<T>(
   context: T & object,
   key: NormalizedKey,
 ): Cursor<unknown> {
-  parent._children ??= new Map();
-  return parent._children.getOrInsertComputed(key, (key) => {
+  return (parent._children ??= new Map()).getOrInsertComputed(key, (key) => {
     const rawDescriptor = getPropertyDescriptor(context, key);
     if (rawDescriptor === undefined) {
       return new Cursor<unknown>(
@@ -390,6 +401,11 @@ function isNonPrimitive(value: unknown): value is object {
   );
 }
 
+function link<T, U>(target: Cursor<T>, source: Cursor<U>): void {
+  (target._sources ??= new Set()).add(source as Cursor<unknown>);
+  (source._targets ??= new Set()).add(target as Cursor<unknown>);
+}
+
 function normalizeKey(key: PropertyKey): NormalizedKey {
   return typeof key === 'number' ? key.toString() : key;
 }
@@ -401,4 +417,9 @@ function shallowClone<T>(target: T): T {
         Object.getPrototypeOf(target),
         Object.getOwnPropertyDescriptors(target),
       );
+}
+
+function unlink<T, U>(target: Cursor<T>, source: Cursor<U>): void {
+  target._sources!.delete(source as Cursor<unknown>);
+  source._targets!.delete(target as Cursor<unknown>);
 }

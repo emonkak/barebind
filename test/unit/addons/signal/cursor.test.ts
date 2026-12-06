@@ -1,7 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { Cursor, unwrap } from '@/addons/signal/cursor.js';
 import { Signal } from '@/addons/signal/signal.js';
-import { Computed } from '@/addons/signal.js';
 
 describe('Cursor', () => {
   describe('static from()', () => {
@@ -732,18 +731,16 @@ describe('Cursor', () => {
       const state = new State();
       const state$ = Cursor.of(state);
       const count$ = state$.get('count');
-      const trackedDoublyCount$ = new Computed((track) =>
-        state$.scope((state) => state.doublyCount, { track }),
-      );
+      const doublyCount$ = state$.get('doublyCount');
 
-      let version = trackedDoublyCount$.version;
-      expect(trackedDoublyCount$.value).toBe(2);
-      expect(trackedDoublyCount$.version).toBe(version);
+      let version = doublyCount$.version;
+      expect(doublyCount$.value).toBe(2);
+      expect(doublyCount$.version).toBe(version);
 
-      version = trackedDoublyCount$.version;
+      version = doublyCount$.version;
       count$.value++;
-      expect(trackedDoublyCount$.value).toBe(4);
-      expect(trackedDoublyCount$.version).toBeGreaterThan(version);
+      expect(doublyCount$.value).toBe(4);
+      expect(doublyCount$.version).toBeGreaterThan(version);
     });
 
     it('tracks mutations for a read-only accessor with conditional sources', () => {
@@ -759,29 +756,27 @@ describe('Cursor', () => {
       const condition$ = state$.get('condition');
       const primaryCount$ = state$.get('primaryCount');
       const secondaryCount$ = state$.get('secondaryCount');
-      const trackedCount$ = new Computed((track) =>
-        state$.scope((state) => state.count, { track }),
-      );
+      const count$ = state$.get('count');
 
-      let version = trackedCount$.version;
-      expect(trackedCount$.value).toBe(0);
-      expect(trackedCount$.version).toBe(version);
+      let version = count$.version;
+      expect(count$.value).toBe(0);
+      expect(count$.version).toBe(version);
 
-      version = trackedCount$.version;
+      version = count$.version;
       condition$.value = false;
       secondaryCount$.value++;
-      expect(trackedCount$.value).toBe(11);
-      expect(trackedCount$.version).toBeGreaterThan(version);
+      expect(count$.value).toBe(11);
+      expect(count$.version).toBeGreaterThan(version);
 
-      version = trackedCount$.version;
+      version = count$.version;
       primaryCount$.value++;
-      expect(trackedCount$.value).toStrictEqual(11);
-      expect(trackedCount$.version).toBe(version);
+      expect(count$.value).toStrictEqual(11);
+      expect(count$.version).toBe(version);
 
-      version = trackedCount$.version;
+      version = count$.version;
       secondaryCount$.value++;
-      expect(trackedCount$.value).toStrictEqual(12);
-      expect(trackedCount$.version).toBeGreaterThan(version);
+      expect(count$.value).toStrictEqual(12);
+      expect(count$.version).toBeGreaterThan(version);
     });
 
     it('throws when trying to set a read-only property', () => {
