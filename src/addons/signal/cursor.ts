@@ -1,17 +1,18 @@
 import { type InvalidationEvent, WritableSignal } from './signal.js';
 
-const FLAG_NEEDS_COMMIT /*          */ = 0b000000001;
-const FLAG_PENDING_VALUE /*         */ = 0b000000010;
-const FLAG_DIRTY_VALUE /*           */ = 0b000000011;
-const FLAG_DATA_DESCRIPTOR /*       */ = 0b000000100;
-const FLAG_READABLE_DESCRIPTOR /*   */ = 0b000001000;
-const FLAG_WRITABLE_DESCRIPTOR /*   */ = 0b000010000;
-const FLAG_READ_WRITE_DESCRIPTOR /* */ = 0b000011000;
-const FLAG_CONFIGURABLE_PROPERTY /* */ = 0b000100000;
-const FLAG_ENUMERABLE_PROPERTY /*   */ = 0b001000000;
-const FLAG_ADDED_PROPERTY /*        */ = 0b010000000;
-const FLAG_DYNAMIC_PROPERTY /*      */ = 0b011111100;
-const FLAG_DELETED_PROPERTY /*      */ = 0b100000000;
+const FLAG_NEEDS_COMMIT /*          */ = 0b0000000001;
+const FLAG_PENDING_VALUE /*         */ = 0b0000000010;
+const FLAG_DIRTY_VALUE /*           */ = 0b0000000011;
+const FLAG_MEMOIZED_VALUE /*        */ = 0b0000000100;
+const FLAG_DATA_DESCRIPTOR /*       */ = 0b0000001000;
+const FLAG_READABLE_DESCRIPTOR /*   */ = 0b0000010000;
+const FLAG_WRITABLE_DESCRIPTOR /*   */ = 0b0000100000;
+const FLAG_READ_WRITE_DESCRIPTOR /* */ = 0b0000110000;
+const FLAG_CONFIGURABLE_PROPERTY /* */ = 0b0001000000;
+const FLAG_ENUMERABLE_PROPERTY /*   */ = 0b0010000000;
+const FLAG_ADDED_PROPERTY /*        */ = 0b0100000000;
+const FLAG_DYNAMIC_PROPERTY /*      */ = 0b0111111000;
+const FLAG_DELETED_PROPERTY /*      */ = 0b1000000000;
 
 const UNWRAP_TAG = Symbol();
 
@@ -69,8 +70,8 @@ export class Cursor<T> extends WritableSignal<T> {
     this._flags = flags;
   }
 
-  override commit(track?: <T>(source: Cursor<T>) => Cursor<T>): T {
-    let value = this.read(track);
+  override commit(): T {
+    let value = this.read();
     if (this._flags & FLAG_NEEDS_COMMIT) {
       value = shallowClone(value);
       for (const [key, child] of this._children!.entries()) {
@@ -125,34 +126,44 @@ export class Cursor<T> extends WritableSignal<T> {
         }
         children.clear();
       }
+    }
+    if (event.source === this) {
       this._flags |= FLAG_PENDING_VALUE;
       this._flags &= ~(FLAG_NEEDS_COMMIT | FLAG_DELETED_PROPERTY);
     }
-    const parent = this._parent;
-    if (parent !== null) {
-      parent.invalidate({
-        source: event.source,
-        path: { head: this._key!, tail: event.path },
-        oldValue: event.oldValue,
-        newValue: event.newValue,
-      });
-      parent._flags |= FLAG_DIRTY_VALUE;
+    if (event.source === this || event.path !== null) {
+      const parent = this._parent;
+      if (parent !== null) {
+        parent.invalidate({
+          source: event.source,
+          path: { head: this._key!, tail: event.path },
+          oldValue: event.oldValue,
+          newValue: event.newValue,
+        });
+        parent._flags |= FLAG_DIRTY_VALUE;
+      }
     }
     const targets = this._targets;
     if (targets !== undefined) {
       for (const target of targets) {
-        target.invalidate(event);
+        target.invalidate({
+          source: event.source,
+          path: null,
+          oldValue: event.oldValue,
+          newValue: event.newValue,
+        });
+        target._flags &= ~FLAG_MEMOIZED_VALUE;
       }
     }
   }
 
-  read(track?: <T>(source: Cursor<T>) => Cursor<T>): T {
+  read(): T {
     const descriptor = this._descriptor;
     const flags = this._flags;
     if (!(flags & FLAG_READABLE_DESCRIPTOR)) {
       return undefined as T;
     }
-    if (flags & FLAG_DATA_DESCRIPTOR) {
+    if (flags & (FLAG_DATA_DESCRIPTOR | FLAG_MEMOIZED_VALUE)) {
       return descriptor.value!;
     }
     const revokes: (() => void)[] = [];
@@ -161,8 +172,9 @@ export class Cursor<T> extends WritableSignal<T> {
       descriptor.context!,
       revokes,
       (source) => {
-        track?.(source);
-        link(this, source);
+        if (this !== source) {
+          link(this, source);
+        }
         return source;
       },
     );
@@ -172,10 +184,12 @@ export class Cursor<T> extends WritableSignal<T> {
       }
     }
     try {
-      return finalize(descriptor.get!.call(context));
+      descriptor.value = finalize(descriptor.get!.call(context));
     } finally {
       callEach(revokes);
     }
+    this._flags |= FLAG_MEMOIZED_VALUE;
+    return descriptor.value;
   }
 
   scope<TReturn>(callback: (value: T) => TReturn): TReturn {
@@ -246,17 +260,17 @@ function createProxy<T>(
         return undefined;
       }
       if (child._flags & FLAG_ENUMERABLE_PROPERTY) {
-        const value = child.read(track);
+        const value = child.read();
         return isNonPrimitive(value)
           ? createProxy(child, value, revokes)
           : value;
       }
-      return child.commit(track);
+      return child.commit();
     },
     getOwnPropertyDescriptor(target, key) {
       const child = track(getChild(parent, target, key));
       if (child._flags & FLAG_ADDED_PROPERTY) {
-        const value = child.commit(track);
+        const value = child.commit();
         return {
           value,
           writable: true,
@@ -347,6 +361,7 @@ function getChild<T>(
       flags & FLAG_DATA_DESCRIPTOR
         ? { value: rawDescriptor.value }
         : {
+            value: undefined,
             get: rawDescriptor.get,
             set: rawDescriptor.set,
             context,
