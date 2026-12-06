@@ -33,8 +33,8 @@ export interface InvalidationEvent {
 export type Path = { head: PropertyKey; tail: Path } | null;
 
 export interface ReadableSignal<T> extends Signal<T> {
-  commit(track?: Track): T;
-  read(track?: Track): T;
+  commit(): T;
+  read(): T;
 }
 
 export type Track = <S extends Signal<any>>(signal: S) => S;
@@ -109,8 +109,8 @@ export abstract class WritableSignal<T>
     return this._version;
   }
 
-  commit(track?: Track): T {
-    return this.read(track);
+  commit(): T {
+    return this.read();
   }
 
   invalidate(event: InvalidationEvent): void {
@@ -127,7 +127,7 @@ export abstract class WritableSignal<T>
     };
   }
 
-  abstract read(track?: Track): T;
+  abstract read(): T;
 
   abstract write(value: T): void;
 }

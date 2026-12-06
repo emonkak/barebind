@@ -7,9 +7,14 @@ export interface MainProps {}
 
 export const Main = createComponent(function Main(_props: MainProps) {
   const store = this.inject(TodoStore);
-  const visibleTodos$ = store.state$.get('visibleTodos');
   const visibleTodos = this.use(
-    this.useMemo(() => Computed.track(visibleTodos$), [visibleTodos$]),
+    this.useMemo(
+      () =>
+        new Computed((track) =>
+          store.state$.scope((state) => state.visibleTodos, { track }),
+        ),
+      [store.state$],
+    ),
   );
 
   const handleToggleAll = () => {

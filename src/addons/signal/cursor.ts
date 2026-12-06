@@ -38,6 +38,10 @@ type NormalizedKey = string | symbol;
 
 type Primitive = bigint | string | number | symbol | null | undefined;
 
+interface ScopeOptions {
+  track?: Track;
+}
+
 export class Cursor<T> extends WritableSignal<T> {
   private readonly _descriptor: CursorDescriptor<T>;
   private readonly _key: NormalizedKey | null;
@@ -69,8 +73,8 @@ export class Cursor<T> extends WritableSignal<T> {
     this._flags = flags;
   }
 
-  override commit(track?: Track): T {
-    let value = this.read(track);
+  override commit(context?: object): T {
+    let value = this.read(context);
     if (this._flags & FLAG_NEEDS_COMMIT) {
       value = shallowClone(value);
       for (const [key, child] of this._children!.entries()) {
@@ -142,7 +146,7 @@ export class Cursor<T> extends WritableSignal<T> {
     }
   }
 
-  override read(track?: Track): T {
+  read(context?: object): T {
     const descriptor = this._descriptor;
     const flags = this._flags;
     if (!(flags & FLAG_READABLE_DESCRIPTOR)) {
@@ -152,25 +156,23 @@ export class Cursor<T> extends WritableSignal<T> {
       return descriptor.value!;
     } else {
       const revokes: (() => void)[] = [];
-      const proxy = createProxy(
-        this._parent!,
-        descriptor.context!,
-        revokes,
-        track,
-      );
+      context ??= createProxy(this._parent!, descriptor.context!, revokes);
       try {
-        return finalize(descriptor.get!.call(proxy));
+        return finalize(descriptor.get!.call(context));
       } finally {
         callEach(revokes);
       }
     }
   }
 
-  scope<TReturn>(callback: (value: T) => TReturn): TReturn {
+  scope<TReturn>(
+    callback: (value: T) => TReturn,
+    { track }: ScopeOptions = {},
+  ): TReturn {
     const value = this.read();
     if (isNonPrimitive(value)) {
       const revokes: (() => void)[] = [];
-      const proxy = createProxy(this, value, revokes);
+      const proxy = createProxy(this, value, revokes, track);
       try {
         return finalize(callback(proxy));
       } finally {
@@ -193,9 +195,9 @@ export class Cursor<T> extends WritableSignal<T> {
       descriptor.value = newValue;
     } else {
       const revokes: (() => void)[] = [];
-      const proxy = createProxy(this._parent!, descriptor.context!, revokes);
+      const context = createProxy(this._parent!, descriptor.context!, revokes);
       try {
-        descriptor.set!.call(proxy, newValue);
+        descriptor.set!.call(context, newValue);
       } finally {
         callEach(revokes);
       }
@@ -218,14 +220,14 @@ function createProxy<T>(
   target: T & object,
   revokes: (() => void)[],
   track: Track = identity,
-): T {
+): T & object {
   const { proxy, revoke } = Proxy.revocable(target, {
     deleteProperty(target, key) {
       const child = track(getChild(cursor, target, key));
       child.delete();
       return true;
     },
-    get(target, key) {
+    get(target, key, receiver) {
       if (key === UNWRAP_TAG) {
         return target;
       }
@@ -234,12 +236,12 @@ function createProxy<T>(
         return undefined;
       }
       if (child._flags & FLAG_ENUMERABLE_PROPERTY) {
-        const value = child.read();
+        const value = child.read(receiver);
         return isNonPrimitive(value)
           ? createProxy(child, value, revokes)
           : value;
       }
-      return child.commit();
+      return child.commit(receiver);
     },
     getOwnPropertyDescriptor(target, key) {
       const child = track(getChild(cursor, target, key));

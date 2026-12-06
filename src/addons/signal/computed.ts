@@ -2,7 +2,6 @@ import { LinkedList } from './linked-list.js';
 import {
   globalVersion,
   type InvalidationCallback,
-  type ReadableSignal,
   Signal,
   type Track,
   type Unsubscribe,
@@ -19,10 +18,6 @@ export class Computed<T> extends Signal<T> {
   private _dependencies: Set<Signal<unknown>> = NO_DEPENDENCIES;
   private _memoizedResult: T | typeof NO_RESULT = NO_RESULT;
   private _memoizedVersion: number = globalVersion;
-
-  static track<T>(signal: ReadableSignal<T>): Computed<T> {
-    return new Computed((track) => track(signal).commit(track));
-  }
 
   constructor(computation: (track: Track) => T) {
     super();

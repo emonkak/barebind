@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { Cursor, unwrap } from '@/addons/signal/cursor.js';
 import { Signal } from '@/addons/signal/signal.js';
+import { Computed } from '@/addons/signal.js';
 
 describe('Cursor', () => {
   describe('static from()', () => {
@@ -719,6 +720,68 @@ describe('Cursor', () => {
       expect(() => Object.getPrototypeOf(leakedProxy)).toThrow(
         "Cannot perform 'getPrototypeOf' on a proxy that has been revoked",
       );
+    });
+
+    it('tracks mutations for a read-only accessor on a class instance', () => {
+      class State {
+        count = 1;
+        get doublyCount() {
+          return this.count * 2;
+        }
+      }
+      const state = new State();
+      const state$ = Cursor.of(state);
+      const count$ = state$.get('count');
+      const trackedDoublyCount$ = new Computed((track) =>
+        state$.scope((state) => state.doublyCount, { track }),
+      );
+
+      let version = trackedDoublyCount$.version;
+      expect(trackedDoublyCount$.value).toBe(2);
+      expect(trackedDoublyCount$.version).toBe(version);
+
+      version = trackedDoublyCount$.version;
+      count$.value++;
+      expect(trackedDoublyCount$.value).toBe(4);
+      expect(trackedDoublyCount$.version).toBeGreaterThan(version);
+    });
+
+    it('tracks mutations for a read-only accessor with conditional dependencies', () => {
+      const state = {
+        condition: true,
+        primaryCount: 0,
+        secondaryCount: 10,
+        get count() {
+          return this.condition ? this.primaryCount : this.secondaryCount;
+        },
+      };
+      const state$ = Cursor.of(state);
+      const condition$ = state$.get('condition');
+      const primaryCount$ = state$.get('primaryCount');
+      const secondaryCount$ = state$.get('secondaryCount');
+      const trackedCount$ = new Computed((track) =>
+        state$.scope((state) => state.count, { track }),
+      );
+
+      let version = trackedCount$.version;
+      expect(trackedCount$.value).toBe(0);
+      expect(trackedCount$.version).toBe(version);
+
+      version = trackedCount$.version;
+      condition$.value = false;
+      secondaryCount$.value++;
+      expect(trackedCount$.value).toBe(11);
+      expect(trackedCount$.version).toBeGreaterThan(version);
+
+      version = trackedCount$.version;
+      primaryCount$.value++;
+      expect(trackedCount$.value).toStrictEqual(11);
+      expect(trackedCount$.version).toBe(version);
+
+      version = trackedCount$.version;
+      secondaryCount$.value++;
+      expect(trackedCount$.value).toStrictEqual(12);
+      expect(trackedCount$.version).toBeGreaterThan(version);
     });
 
     it('throws when trying to set a read-only property', () => {
