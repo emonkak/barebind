@@ -97,8 +97,6 @@ export class Cursor<T> extends WritableSignal<T> {
     parent.invalidate({
       source: this,
       path: { head: key!, tail: null },
-      oldValue: this.read(),
-      newValue: undefined,
     });
     parent._flags |= FLAG_DIRTY_VALUE;
     this._flags |= FLAG_DELETED_PROPERTY;

@@ -451,8 +451,6 @@ describe('Cursor', () => {
       expect(callback).toHaveBeenCalledWith({
         source: expect.any(Signal),
         path: { head: 'a', tail: null },
-        oldValue: 0,
-        newValue: undefined,
       });
     });
 
@@ -895,14 +893,10 @@ describe('Cursor', () => {
       expect(callback).toHaveBeenCalledWith({
         source: expect.any(Signal),
         path: { head: 'a', tail: null },
-        oldValue: 1,
-        newValue: undefined,
       });
       expect(callback).toHaveBeenCalledWith({
         source: expect.any(Signal),
         path: { head: 'nested', tail: { head: 'a', tail: null } },
-        oldValue: 1,
-        newValue: undefined,
       });
     });
 
