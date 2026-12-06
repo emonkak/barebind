@@ -3,6 +3,7 @@ import {
   globalVersion,
   type InvalidationCallback,
   Signal,
+  type Track,
   type Unsubscribe,
 } from './signal.js';
 
@@ -10,18 +11,14 @@ const NO_DEPENDENCIES = new Set<Signal<unknown>>();
 const NO_RESULT = Symbol();
 
 export class Computed<T> extends Signal<T> {
-  private readonly _computation: (
-    track: <S extends Signal<any>>(signal: S) => S,
-  ) => T;
+  private readonly _computation: (track: Track) => T;
   private readonly _dependencies: Atom<Set<Signal<unknown>>> = new Atom(
     NO_DEPENDENCIES,
   );
   private _memoizedResult: T | typeof NO_RESULT = NO_RESULT;
   private _memoizedVersion: number = globalVersion;
 
-  constructor(
-    computation: (track: <S extends Signal<any>>(signal: S) => S) => T,
-  ) {
+  constructor(computation: (track: Track) => T) {
     super();
     this._computation = computation;
   }

@@ -1,9 +1,9 @@
-import { is } from '../../compare.js';
 import { Computed } from './computed.js';
 import {
   type InvalidationCallback,
   type InvalidationEvent,
   Signal,
+  type Track,
   type Unsubscribe,
   WritableSignal,
 } from './signal.js';
@@ -73,37 +73,30 @@ export class Cursor<T> extends WritableSignal<T> {
     this._flags = flags;
   }
 
-  override get value(): T {
-    return commit(this);
-  }
-
-  override set value(newValue: T) {
-    const oldValue = this.read();
-    if (!is(oldValue, newValue)) {
-      this.write(newValue);
-      this.invalidate({
-        source: this,
-        path: null,
-        oldValue,
-        newValue,
-      });
-      if (this._children !== undefined) {
-        for (const child of this._children.values()) {
-          child._parent = null;
-        }
-        this._children.clear();
-      }
-      this._flags |= FLAG_PENDING_VALUE;
-      this._flags &= ~(FLAG_NEEDS_COMMIT | FLAG_DELETED_PROPERTY);
-    }
-  }
-
   asAutoTracked(): Signal<T> {
-    return new Computed((track) => commit(track(this), track));
+    return new Computed((track) => track(this).commit(track));
   }
 
   asShallow(): Signal<T> {
     return new Shallow(this);
+  }
+
+  override commit(track?: Track): T {
+    let value = this.read(track);
+    if (this._flags & FLAG_NEEDS_COMMIT) {
+      value = shallowClone(value);
+      for (const [key, child] of this._children!.entries()) {
+        if (child._flags & FLAG_DELETED_PROPERTY) {
+          delete (value as any)[key];
+        } else if (child._flags & FLAG_PENDING_VALUE) {
+          (value as any)[key] = child.commit();
+          child._flags &= ~FLAG_PENDING_VALUE;
+        }
+      }
+      this.write(value);
+      this._flags &= ~FLAG_NEEDS_COMMIT;
+    }
+    return value;
   }
 
   delete(): void {
@@ -138,6 +131,17 @@ export class Cursor<T> extends WritableSignal<T> {
 
   override invalidate(event: InvalidationEvent): void {
     super.invalidate(event);
+    if (event.path === null) {
+      const children = this._children;
+      if (children !== undefined) {
+        for (const child of children.values()) {
+          child._parent = null;
+        }
+        children.clear();
+      }
+      this._flags |= FLAG_PENDING_VALUE;
+      this._flags &= ~(FLAG_NEEDS_COMMIT | FLAG_DELETED_PROPERTY);
+    }
     const parent = this._parent;
     if (parent !== null) {
       parent.invalidate({
@@ -150,7 +154,7 @@ export class Cursor<T> extends WritableSignal<T> {
     }
   }
 
-  read(track?: <S extends Signal<T>>(signal: S) => S): T {
+  override read(track?: Track): T {
     const descriptor = this._descriptor;
     const flags = this._flags;
     if (!(flags & FLAG_READABLE_DESCRIPTOR)) {
@@ -246,32 +250,11 @@ function callEach(fs: (() => void)[]): void {
   }
 }
 
-function commit<T>(
-  cursor: Cursor<T>,
-  track?: <S extends Signal<any>>(signal: S) => S,
-): T {
-  let value = cursor.read(track);
-  if (cursor._flags & FLAG_NEEDS_COMMIT) {
-    value = shallowClone(value);
-    for (const [key, child] of cursor._children!.entries()) {
-      if (child._flags & FLAG_DELETED_PROPERTY) {
-        delete (value as any)[key];
-      } else if (child._flags & FLAG_PENDING_VALUE) {
-        (value as any)[key] = commit(child);
-        child._flags &= ~FLAG_PENDING_VALUE;
-      }
-    }
-    cursor.write(value);
-    cursor._flags &= ~FLAG_NEEDS_COMMIT;
-  }
-  return value;
-}
-
 function createProxy<T>(
   cursor: Cursor<T>,
   target: T & object,
   revokes: (() => void)[],
-  track: <S extends Signal<any>>(signal: S) => S = identity,
+  track: Track = identity,
 ): T {
   const { proxy, revoke } = Proxy.revocable(target, {
     deleteProperty(target, key) {
@@ -293,7 +276,7 @@ function createProxy<T>(
           ? createProxy(child, value, revokes)
           : value;
       }
-      return commit(child);
+      return child.commit();
     },
     getOwnPropertyDescriptor(target, key) {
       const child = track(getChild(cursor, target, key));

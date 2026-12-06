@@ -21,8 +21,6 @@ const SignalObserver = createComponent(function SignalObserver({
   return this.use(signal);
 });
 
-export type Path = { head: PropertyKey; tail: Path } | null;
-
 export type InvalidationCallback = (event: InvalidationEvent) => void;
 
 export interface InvalidationEvent {
@@ -31,6 +29,15 @@ export interface InvalidationEvent {
   readonly oldValue: unknown;
   readonly newValue: unknown;
 }
+
+export type Path = { head: PropertyKey; tail: Path } | null;
+
+export interface ReadableSignal<T> extends Signal<T> {
+  commit(track?: Track): T;
+  read(track?: Track): T;
+}
+
+export type Track = <S extends Signal<any>>(signal: S) => S;
 
 export type Unsubscribe = () => void;
 
@@ -74,12 +81,15 @@ export abstract class Signal<T> implements Bindable, HookObject<T> {
   }
 }
 
-export abstract class WritableSignal<T> extends Signal<T> {
-  protected _version: number = globalVersion;
+export abstract class WritableSignal<T>
+  extends Signal<T>
+  implements ReadableSignal<T>
+{
+  private _version: number = globalVersion;
   private readonly _callbacks = new LinkedList<InvalidationCallback>();
 
   get value(): T {
-    return this.read();
+    return this.commit();
   }
 
   set value(newValue: T) {
@@ -99,6 +109,10 @@ export abstract class WritableSignal<T> extends Signal<T> {
     return this._version;
   }
 
+  commit(track?: Track): T {
+    return this.read(track);
+  }
+
   invalidate(event: InvalidationEvent): void {
     this._version = ++globalVersion;
     for (const callback of this._callbacks) {
@@ -113,7 +127,7 @@ export abstract class WritableSignal<T> extends Signal<T> {
     };
   }
 
-  abstract read(): T;
+  abstract read(track?: Track): T;
 
   abstract write(value: T): void;
 }
