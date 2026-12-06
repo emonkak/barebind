@@ -180,7 +180,7 @@ export class Cursor<T> extends WritableSignal<T> {
       const revokes: (() => void)[] = [];
       const proxy = createProxy(this, value, revokes);
       try {
-        return callback(proxy);
+        return finalize(callback(proxy));
       } finally {
         callEach(revokes);
       }

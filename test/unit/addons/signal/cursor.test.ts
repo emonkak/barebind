@@ -549,6 +549,25 @@ describe('Cursor', () => {
       expect(state$.scope(Object.keys)).toStrictEqual(['0', '1']);
     });
 
+    it('returns the unwrapped state when the proxy is returned', () => {
+      const state$ = Cursor.of({});
+      expect(state$.scope((state) => state)).toStrictEqual({});
+    });
+
+    it('returns the unwrapped nested state when a nested proxy is returned', () => {
+      const state$ = Cursor.of({ nested: {} });
+      expect(state$.scope((state) => state.nested)).toStrictEqual({});
+    });
+
+    it('unwraps proxied values contained in the returned value', () => {
+      const state$ = Cursor.of({});
+      expect(
+        state$.scope((state) => ({
+          state,
+        })),
+      ).toStrictEqual({ state: {} });
+    });
+
     it('mutates a class instance via methods', () => {
       class Counter {
         count = 0;
@@ -668,16 +687,24 @@ describe('Cursor', () => {
 
     it('revokes the proxy after call', () => {
       const state$ = Cursor.of({});
-      const state = state$.scope((state) => state);
-      expect(() => Object.getPrototypeOf(state)).toThrow(
+
+      let leakedProxy: {};
+      state$.scope((state) => {
+        leakedProxy = state;
+      });
+      expect(() => Object.getPrototypeOf(leakedProxy)).toThrow(
         "Cannot perform 'getPrototypeOf' on a proxy that has been revoked",
       );
     });
 
     it('revokes the nested proxy after call', () => {
       const state$ = Cursor.of({ nested: {} });
-      const nested = state$.scope((state) => state.nested);
-      expect(() => Object.getPrototypeOf(nested)).toThrow(
+
+      let leakedProxy: {};
+      state$.scope((state) => {
+        leakedProxy = state.nested;
+      });
+      expect(() => Object.getPrototypeOf(leakedProxy)).toThrow(
         "Cannot perform 'getPrototypeOf' on a proxy that has been revoked",
       );
     });
