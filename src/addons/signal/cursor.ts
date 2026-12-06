@@ -320,13 +320,28 @@ function getChild<T>(
   context: T & object,
   key: NormalizedKey,
 ): Cursor<unknown> {
-  let child = parent._children?.get(key);
-  if (child === undefined) {
-    child = resolveChild(parent, context, key);
-    parent._children ??= new Map();
-    parent._children.set(key, child);
-  }
-  return child;
+  parent._children ??= new Map();
+  return parent._children.getOrInsertComputed(key, (key) => {
+    const rawDescriptor = getPropertyDescriptor(context, key);
+    if (rawDescriptor === undefined) {
+      return new Cursor<unknown>(
+        { value: undefined },
+        key,
+        parent,
+        FLAG_DYNAMIC_PROPERTY,
+      );
+    }
+    const flags = getPropertyFlags(rawDescriptor);
+    const descriptor =
+      flags & FLAG_DATA_DESCRIPTOR
+        ? { value: rawDescriptor.value }
+        : {
+            get: rawDescriptor.get,
+            set: rawDescriptor.set,
+            context,
+          };
+    return new Cursor(descriptor, key, parent, flags);
+  });
 }
 
 function getPropertyDescriptor(
@@ -375,32 +390,6 @@ function isNonPrimitive(value: unknown): value is object {
 
 function normalizeKey(key: PropertyKey): NormalizedKey {
   return typeof key === 'number' ? key.toString() : key;
-}
-
-function resolveChild<T>(
-  parent: Cursor<T>,
-  context: T & object,
-  key: NormalizedKey,
-): Cursor<unknown> {
-  const rawDescriptor = getPropertyDescriptor(context, key);
-  if (rawDescriptor === undefined) {
-    return new Cursor<unknown>(
-      { value: undefined },
-      key,
-      parent,
-      FLAG_DYNAMIC_PROPERTY,
-    );
-  }
-  const flags = getPropertyFlags(rawDescriptor);
-  const descriptor =
-    flags & FLAG_DATA_DESCRIPTOR
-      ? { value: rawDescriptor.value }
-      : {
-          get: rawDescriptor.get,
-          set: rawDescriptor.set,
-          context,
-        };
-  return new Cursor(descriptor, key, parent, flags);
 }
 
 function shallowClone<T>(target: T): T {
