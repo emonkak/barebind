@@ -116,7 +116,7 @@ export abstract class WritableSignal<T>
   invalidate(event: InvalidationEvent): void {
     this._version = ++globalVersion;
     for (const callback of this._callbacks) {
-      callback(event as InvalidationEvent);
+      callback(event);
     }
   }
 

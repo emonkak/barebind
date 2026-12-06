@@ -13,22 +13,22 @@ type UnwrapSignals<T> = {
 
 export class Derived<
   TResult,
-  const TDependencies extends readonly Signal<any>[] = Signal<any>[],
+  const TSoruces extends readonly Signal<any>[] = Signal<any>[],
 > extends Signal<TResult> {
   private readonly _derivation: (
-    ...signals: UnwrapSignals<TDependencies>
+    ...signals: UnwrapSignals<TSoruces>
   ) => TResult;
-  private readonly _dependencies: TDependencies;
+  private readonly _sources: TSoruces;
   private _memoizedResult: TResult | typeof NO_RESULT = NO_RESULT;
   private _memoizedVersion: number = globalVersion;
 
   constructor(
-    derivation: (...values: UnwrapSignals<TDependencies>) => TResult,
-    dependencies: TDependencies,
+    derivation: (...values: UnwrapSignals<TSoruces>) => TResult,
+    sources: TSoruces,
   ) {
     super();
     this._derivation = derivation;
-    this._dependencies = dependencies;
+    this._sources = sources;
   }
 
   get value(): TResult {
@@ -38,9 +38,9 @@ export class Derived<
     ) {
       const derivation = this._derivation;
       this._memoizedResult = derivation(
-        ...(this._dependencies.map(
-          (dependency) => dependency.value,
-        ) as UnwrapSignals<TDependencies>),
+        ...(this._sources.map(
+          (source) => source.value,
+        ) as UnwrapSignals<TSoruces>),
       );
       this._memoizedVersion = globalVersion;
     }
@@ -49,19 +49,19 @@ export class Derived<
 
   get version(): number {
     let version = this._memoizedVersion;
-    for (const dependency of this._dependencies) {
-      version = Math.max(version, dependency.version);
+    for (const source of this._sources) {
+      version = Math.max(version, source.version);
     }
     return version;
   }
 
   subscribe(callback: InvalidationCallback): Unsubscribe {
-    const subscriptions = this._dependencies.map((dependency) =>
-      dependency.subscribe(callback),
+    const unsubscribeFns = this._sources.map((source) =>
+      source.subscribe(callback),
     );
     return () => {
-      for (const subscription of subscriptions) {
-        subscription();
+      for (const unsubscribeFn of unsubscribeFns) {
+        unsubscribeFn();
       }
     };
   }

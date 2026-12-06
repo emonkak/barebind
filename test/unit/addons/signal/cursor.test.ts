@@ -746,7 +746,7 @@ describe('Cursor', () => {
       expect(trackedDoublyCount$.version).toBeGreaterThan(version);
     });
 
-    it('tracks mutations for a read-only accessor with conditional dependencies', () => {
+    it('tracks mutations for a read-only accessor with conditional sources', () => {
       const state = {
         condition: true,
         primaryCount: 0,

@@ -27,7 +27,7 @@ describe('Computed', () => {
       expect(computation).toHaveBeenCalledOnce();
     });
 
-    it('recomputes the value when a dependency changes', () => {
+    it('recomputes the value when a source changes', () => {
       const first = new Atom(1);
       const second = new Atom(2);
       const computation = vi.fn(
@@ -71,7 +71,7 @@ describe('Computed', () => {
       expect(computation).toHaveBeenCalledTimes(3);
     });
 
-    it('follows dependencies through nested computed signals', () => {
+    it('follows sources through nested computed signals', () => {
       const base = new Atom(1);
       const doubled = new Computed((track) => track(base).value * 2);
       const plusOne = new Computed((track) => track(doubled).value + 1);
@@ -119,9 +119,9 @@ describe('Computed', () => {
     });
 
     it('does not change when an unrelated signal changes', () => {
-      const dependency = new Atom(1);
+      const source = new Atom(1);
       const unrelated = new Atom(2);
-      const computed = new Computed((track) => track(dependency).value);
+      const computed = new Computed((track) => track(source).value);
 
       computed.value;
       const version = computed.version;
@@ -129,7 +129,7 @@ describe('Computed', () => {
       unrelated.value = 3;
       expect(computed.version).toBe(version);
 
-      dependency.value = 4;
+      source.value = 4;
       expect(computed.version).toBeGreaterThan(version);
     });
 
@@ -158,7 +158,7 @@ describe('Computed', () => {
       expect(callback).not.toHaveBeenCalled();
     });
 
-    it('invokes the callback when a dependency changes after the value is read', () => {
+    it('invokes the callback when a source changes after the value is read', () => {
       const source = new Atom(1);
       const computed = new Computed((track) => track(source).value * 2);
       const callback = vi.fn();
@@ -179,7 +179,7 @@ describe('Computed', () => {
       expect(computed.value).toBe(4);
     });
 
-    it('invokes the callback when a dependency changes after subscribing to a read value', () => {
+    it('invokes the callback when a source changes after subscribing to a read value', () => {
       const source = new Atom(1);
       const computed = new Computed((track) => track(source).value * 2);
       const callback = vi.fn();
@@ -191,7 +191,7 @@ describe('Computed', () => {
       expect(callback).toHaveBeenCalledOnce();
     });
 
-    it('invokes the callback for each dependency update', () => {
+    it('invokes the callback for each source update', () => {
       const first = new Atom(1);
       const second = new Atom(2);
       const computed = new Computed(
@@ -248,7 +248,7 @@ describe('Computed', () => {
       expect(callback).not.toHaveBeenCalled();
     });
 
-    it('switches subscriptions to the dependencies of the latest computation', () => {
+    it('switches subscriptions to the sources of the latest computation', () => {
       const flag = new Atom(true);
       const left = new Atom(1);
       const right = new Atom(2);
@@ -276,7 +276,7 @@ describe('Computed', () => {
       });
     });
 
-    it('may invoke the callback from a stale dependency before recomputing', () => {
+    it('may invoke the callback from a stale source before recomputing', () => {
       const flag = new Atom(true);
       const left = new Atom(1);
       const right = new Atom(2);
@@ -296,7 +296,7 @@ describe('Computed', () => {
       expect(callback).toHaveBeenCalledTimes(2);
     });
 
-    it('follows dependencies through nested computed signals', () => {
+    it('follows sources through nested computed signals', () => {
       const base = new Atom(1);
       const doubled = new Computed((track) => track(base).value * 2);
       const plusOne = new Computed((track) => track(doubled).value + 1);

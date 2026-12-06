@@ -47,7 +47,7 @@ describe('Effect hook', () => {
     ]);
   });
 
-  it('re-runs the effect when dependencies change', async () => {
+  it('re-runs the effect when sources change', async () => {
     const logs: string[] = [];
     const App = createComponent(function App({ value }: { value: number }) {
       this.useEffect(() => {
@@ -66,7 +66,7 @@ describe('Effect hook', () => {
     expect(logs).toStrictEqual(['setup 1', 'cleanup 1', 'setup 2']);
   });
 
-  it('skips the effect when dependencies are unchanged on re-render', async () => {
+  it('skips the effect when sources are unchanged on re-render', async () => {
     const logs: string[] = [];
     const App = createComponent(function App() {
       const [count, setCount] = this.useState(0);

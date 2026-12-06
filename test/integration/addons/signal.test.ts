@@ -69,7 +69,7 @@ describe('Signal addon', () => {
     expect(container.innerHTML).toBe('<div>101</div>');
   });
 
-  it('renders a derived signal via use() and updates when dependencies change', async () => {
+  it('renders a derived signal via use() and updates when sources change', async () => {
     const a$ = new Atom('a');
     const b$ = new Atom('b');
     const c$ = new Derived((a, b) => `${a}-${b}`, [a$, b$]);
