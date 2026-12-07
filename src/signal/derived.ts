@@ -19,8 +19,8 @@ export class Derived<
     ...signals: UnwrapSignals<TSoruces>
   ) => TResult;
   private readonly _sources: TSoruces;
-  private _memoizedResult: TResult | typeof NO_RESULT = NO_RESULT;
-  private _memoizedVersion: number = globalVersion;
+  private _result: TResult | typeof NO_RESULT = NO_RESULT;
+  private _version: number = globalVersion;
 
   constructor(
     derivation: (...values: UnwrapSignals<TSoruces>) => TResult,
@@ -32,23 +32,21 @@ export class Derived<
   }
 
   get value(): TResult {
-    if (
-      this._memoizedResult === NO_RESULT ||
-      this._memoizedVersion < this.version
-    ) {
+    const currentVersion = this.version;
+    if (this._result === NO_RESULT || this._version < currentVersion) {
       const derivation = this._derivation;
-      this._memoizedResult = derivation(
+      this._result = derivation(
         ...(this._sources.map(
           (source) => source.value,
         ) as UnwrapSignals<TSoruces>),
       );
-      this._memoizedVersion = globalVersion;
+      this._version = currentVersion;
     }
-    return this._memoizedResult;
+    return this._result;
   }
 
   get version(): number {
-    let version = this._memoizedVersion;
+    let version = this._version;
     for (const source of this._sources) {
       version = Math.max(version, source.version);
     }

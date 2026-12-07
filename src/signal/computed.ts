@@ -15,8 +15,8 @@ export class Computed<T> extends Signal<T> {
     (sources: Set<Signal<unknown>>) => void
   >();
   private _sources: Set<Signal<unknown>> = NO_SOURCES;
-  private _memoizedResult: T | typeof NO_RESULT = NO_RESULT;
-  private _memoizedVersion: number = globalVersion;
+  private _result: T | typeof NO_RESULT = NO_RESULT;
+  private _version: number = globalVersion;
 
   constructor(computation: (get: <T>(signal: Signal<T>) => T) => T) {
     super();
@@ -24,27 +24,25 @@ export class Computed<T> extends Signal<T> {
   }
 
   get value(): T {
-    if (
-      this._memoizedResult === NO_RESULT ||
-      this._memoizedVersion < this.version
-    ) {
+    const currentVersion = this.version;
+    if (this._result === NO_RESULT || this._version < currentVersion) {
       const computation = this._computation;
       const sources = new Set<Signal<unknown>>();
-      this._memoizedResult = computation((signal) => {
+      this._result = computation((signal) => {
         sources.add(signal);
         return signal.value;
       });
-      this._memoizedVersion = globalVersion;
+      this._version = currentVersion;
       this._sources = sources;
       for (const tracker of this._trackers) {
         tracker(sources);
       }
     }
-    return this._memoizedResult;
+    return this._result;
   }
 
   get version(): number {
-    let version = this._memoizedVersion;
+    let version = this._version;
     for (const source of this._sources) {
       version = Math.max(version, source.version);
     }
