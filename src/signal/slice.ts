@@ -16,13 +16,6 @@ const FLAG_DELETED_PROPERTY /*      */ = 0b1000000000;
 
 const UNWRAP_TAG = Symbol();
 
-interface SliceDescriptor<T> {
-  value?: T | undefined;
-  get?: (() => T) | undefined;
-  set?: ((value: T) => void) | undefined;
-  context?: object;
-}
-
 type Get<T, K extends keyof T, P = PropertyKey> = P extends keyof T
   ? K extends P
     ? T[K] | undefined
@@ -34,6 +27,13 @@ type NonPrimitive<T> = Exclude<T, Primitive>;
 type NormalizedKey = string | symbol;
 
 type Primitive = bigint | string | number | symbol | null | undefined;
+
+interface SliceDescriptor<T> {
+  value: T | undefined;
+  get?: (() => T) | undefined;
+  set?: ((value: T) => void) | undefined;
+  context?: object;
+}
 
 export class Slice<T> extends WritableSignal<T> {
   private readonly _descriptor: SliceDescriptor<T>;
