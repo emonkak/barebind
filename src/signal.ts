@@ -13,5 +13,5 @@ export {
   type Unsubscribe,
   WritableSignal,
 } from './signal/signal.js';
-export { Slice, unwrap } from './signal/slice.js';
+export { commit, read, Slice } from './signal/slice.js';
 export { Switched } from './signal/switched.js';

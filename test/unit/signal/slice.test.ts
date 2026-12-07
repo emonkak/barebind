@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { Signal } from '@/signal/signal.js';
-import { Slice, unwrap } from '@/signal/slice.js';
+import { commit, read, Slice } from '@/signal/slice.js';
 
 describe('Slice', () => {
   describe('static from()', () => {
@@ -478,31 +478,22 @@ describe('Slice', () => {
 
     it('returns a new primitive value when changed', () => {
       const state$ = Slice.from({ count: 0 });
-      const count = state$.scope((state) => ++state.count);
+      const count = state$.scope((state) => {
+        state.count++;
+        return state.count;
+      });
       expect(count).toBe(1);
     });
 
-    it('returns the same object reference of the state', () => {
-      const state$ = Slice.from({ value: 123 });
-      const state = state$.scope((state) => unwrap(state));
-      expect(state).toBe(state$.value);
-    });
-
-    it('returns the same object reference for properties', () => {
-      const state$ = Slice.from({ nested: { value: 123 } });
-      const state = state$.scope((state) => unwrap(state.nested));
-      expect(state).toBe(state$.value.nested);
-    });
-
-    it('returns the same object even when the object is modified', () => {
+    it('returns the committed state when the object is modified', () => {
       const state = { count: 0 };
       const state$ = Slice.from(state);
-      expect(
-        state$.scope((state) => {
-          state.count++;
-          return state;
-        }),
-      ).toBe(state);
+      const newState = state$.scope((state) => {
+        state.count++;
+        return state;
+      });
+      expect(newState).toStrictEqual({ count: 1 });
+      expect(newState).not.toBe(state);
     });
 
     it('returns a computed value via getter', () => {
@@ -557,25 +548,16 @@ describe('Slice', () => {
       expect(state$.scope((state) => state.nested)).toStrictEqual({});
     });
 
-    it('unwraps proxied values contained in the returned value', () => {
-      const state$ = Slice.from({});
+    it('commits proxied values contained in the returned value', () => {
+      const state$ = Slice.from({ count: 0 });
       expect(
-        state$.scope((state) => ({
-          state,
-        })),
-      ).toStrictEqual({ state: {} });
-    });
-
-    it('swaps nested object properties via proxies', () => {
-      const state$ = Slice.from({ a: { id: 'a' }, b: { id: 'b' } });
-
-      state$.scope((state) => {
-        const tmp = state.a;
-        state.a = state.b;
-        state.b = tmp;
-        return state;
-      });
-      expect(state$.value).toStrictEqual({ a: { id: 'b' }, b: { id: 'a' } });
+        state$.scope((state) => {
+          state.count++;
+          return {
+            state,
+          };
+        }),
+      ).toStrictEqual({ state: { count: 1 } });
     });
 
     it('mutates a class instance via methods', () => {
@@ -913,17 +895,52 @@ describe('Slice', () => {
   });
 });
 
-describe('unwrap()', () => {
+describe('commit()', () => {
+  it('returns the committed value for proxies', () => {
+    const state$ = Slice.from({ a: { id: 'a' }, b: { id: 'b' } });
+    state$.scope((state) => {
+      const tmp = commit(state.a);
+      state.a = commit(state.b);
+      state.b = tmp;
+    });
+    expect(state$.value).toStrictEqual({ a: { id: 'b' }, b: { id: 'a' } });
+  });
+
   it('returns the same value for primitives', () => {
-    expect(unwrap(123)).toBe(123);
+    expect(commit(123)).toBe(123);
   });
 
   it('returns the same value for non-proxy objects', () => {
     const value = {};
-    expect(unwrap(value)).toBe(value);
+    expect(commit(value)).toBe(value);
   });
 
   it.for([null, undefined])('returns the same value for %s', (value) => {
-    expect(unwrap(value)).toBe(value);
+    expect(commit(value)).toBe(value);
+  });
+});
+
+describe('read()', () => {
+  it('returns the captured value for proxies', () => {
+    const state$ = Slice.from({ a: { id: 'a' }, b: { id: 'b' } });
+    state$.scope((state) => {
+      const tmp = state.a;
+      state.a = read(state.b);
+      state.b = read(tmp);
+    });
+    expect(state$.value).toStrictEqual({ a: { id: 'b' }, b: { id: 'a' } });
+  });
+
+  it('returns the same value for primitives', () => {
+    expect(read(123)).toBe(123);
+  });
+
+  it('returns the same value for non-proxy objects', () => {
+    const value = {};
+    expect(read(value)).toBe(value);
+  });
+
+  it.for([null, undefined])('returns the same value for %s', (value) => {
+    expect(read(value)).toBe(value);
   });
 });

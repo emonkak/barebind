@@ -14,7 +14,8 @@ const FLAG_ADDED_PROPERTY /*        */ = 0b0100000000;
 const FLAG_DYNAMIC_PROPERTY /*      */ = 0b0111111000;
 const FLAG_DELETED_PROPERTY /*      */ = 0b1000000000;
 
-const UNWRAP_TAG = Symbol();
+const COMMIT_TAG = Symbol();
+const READ_TAG = Symbol();
 
 type Get<T, K extends keyof T, P = PropertyKey> = P extends keyof T
   ? K extends P
@@ -226,8 +227,12 @@ export class Slice<T> extends WritableSignal<T> {
   }
 }
 
-export function unwrap<T>(value: T): T {
-  return (value as any)?.[UNWRAP_TAG] ?? value;
+export function commit<T>(value: T): T {
+  return (value as any)?.[COMMIT_TAG] ?? value;
+}
+
+export function read<T>(value: T): T {
+  return (value as any)?.[READ_TAG] ?? value;
 }
 
 function callEach(fs: (() => void)[]): void {
@@ -249,7 +254,10 @@ function createProxy<T>(
       return true;
     },
     get(target, key) {
-      if (key === UNWRAP_TAG) {
+      if (key === COMMIT_TAG) {
+        return parent.commit();
+      }
+      if (key === READ_TAG) {
         return target;
       }
       const child = track(getChild(parent, target, key));
@@ -323,7 +331,7 @@ function createProxy<T>(
 
 function finalize<T>(value: T): T {
   if (isNonPrimitive(value)) {
-    const rawValue = (value as any)[UNWRAP_TAG] as T | undefined;
+    const rawValue = (value as any)[COMMIT_TAG] as T | undefined;
     if (rawValue !== undefined) {
       value = rawValue;
     }
