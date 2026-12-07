@@ -145,13 +145,14 @@ export class Cursor<T> extends WritableSignal<T> {
     }
     const targets = this._targets;
     if (targets !== undefined) {
+      const transferredEvent: InvalidationEvent = {
+        source: event.source,
+        path: null,
+        oldValue: event.oldValue,
+        newValue: event.newValue,
+      };
       for (const target of targets) {
-        target.invalidate({
-          source: event.source,
-          path: null,
-          oldValue: event.oldValue,
-          newValue: event.newValue,
-        });
+        target.invalidate(transferredEvent);
         target._flags &= ~FLAG_MEMOIZED_VALUE;
       }
     }
