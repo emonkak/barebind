@@ -1,4 +1,4 @@
-import { Cursor } from 'barebind/addons/signal';
+import { Cursor } from 'barebind/signal';
 
 const STORY_API_ORIGIN = 'https://node-hnapi.herokuapp.com';
 const USER_API_ORIGIN = 'https://hacker-news.firebaseio.com';

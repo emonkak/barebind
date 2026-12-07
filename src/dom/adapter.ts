@@ -3,8 +3,8 @@ import type {
   Lanes,
   VPortal,
   VTemplate,
-} from '../abstractions.js';
-import { Lane } from '../lane.js';
+} from '../core/abstractions.js';
+import { Lane } from '../core/lane.js';
 import { DOMBlock } from './block.js';
 import { ContainerPart } from './part.js';
 import { DOMTemplate } from './template.js';

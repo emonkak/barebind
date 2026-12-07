@@ -1,4 +1,4 @@
-import { Cursor } from 'barebind/addons/signal';
+import { Cursor } from 'barebind/signal';
 
 export interface Todo {
   id: string;

@@ -1,5 +1,5 @@
 import { createComponent, html } from 'barebind';
-import { HashAdapter, SyncNavigationScene } from 'barebind/addons/router';
+import { HashAdapter, SyncNavigationScene } from 'barebind/router';
 
 import { Nav } from './nav.js';
 import { NotFound } from './not-found.js';

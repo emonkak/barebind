@@ -7,7 +7,7 @@ import {
   type Update,
 } from 'barebind';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { Dispatcher } from '@/abstractions.js';
+import type { Dispatcher } from '@/core/abstractions.js';
 
 describe('Middleware', () => {
   let runtime: Runtime;

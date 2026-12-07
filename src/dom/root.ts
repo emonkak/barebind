@@ -4,10 +4,10 @@ import type {
   RenderRoot,
   UpdateHandle,
   UpdateOptions,
-} from '../abstractions.js';
-import { mount, noop, patch, unmount } from '../commit.js';
-import { Lane } from '../lane.js';
-import { wrap } from '../vnode.js';
+} from '../core/abstractions.js';
+import { mount, noop, patch, unmount } from '../core/commit.js';
+import { Lane } from '../core/lane.js';
+import { wrap } from '../core/vnode.js';
 import { ContainerPart } from './part.js';
 
 export class DOMRoot {

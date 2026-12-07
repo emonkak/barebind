@@ -1,6 +1,5 @@
 import { DOMAdapter, DOMRoot, Runtime } from 'barebind';
-import { UpdateLogger } from 'barebind/addons/update-logger';
-import { UpdateProfiler } from 'barebind/addons/update-profiler';
+import { UpdateLogger, UpdateProfiler } from 'barebind/middlewares';
 import { App } from './app.js';
 import { TodoState, TodoStore } from './store.js';
 

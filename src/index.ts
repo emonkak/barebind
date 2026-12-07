@@ -12,22 +12,19 @@ export {
   type VElement,
   type VPortal,
   type VTemplate,
-} from './abstractions.js';
-export { sequentialEqual, shallowEqual } from './compare.js';
+} from './core/abstractions.js';
+export { sequentialEqual, shallowEqual } from './core/compare.js';
 export {
   createComponent,
   type HookFunction,
   type HookObject,
   RenderContext,
-} from './component/stateful-component.js';
-export { DOMAdapter } from './dom/adapter.js';
-export { DOMAdapterError } from './dom/error.js';
-export { DOMRoot } from './dom/root.js';
-export { RenderError } from './render.js';
+} from './core/component.js';
+export { RenderError } from './core/render.js';
 export {
   Runtime,
   step,
-} from './runtime.js';
+} from './core/runtime.js';
 export {
   createBind,
   createFragment,
@@ -39,4 +36,7 @@ export {
   Ref,
   svg,
   text,
-} from './vnode.js';
+} from './core/vnode.js';
+export { DOMAdapter } from './dom/adapter.js';
+export { DOMAdapterError } from './dom/error.js';
+export { DOMRoot } from './dom/root.js';

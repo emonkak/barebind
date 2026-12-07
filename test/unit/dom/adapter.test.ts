@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { Lane } from '@/core/lane.js';
 import { DOMAdapter } from '@/dom/adapter.js';
-import { Lane } from '@/lane.js';
 
 describe('DOMAdapter', () => {
   let adapter: DOMAdapter;

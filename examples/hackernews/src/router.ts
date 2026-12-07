@@ -1,4 +1,4 @@
-import { decoded, integer, Router, route } from 'barebind/addons/router';
+import { decoded, integer, Router, route } from 'barebind/router';
 import { ItemPage } from './item/item-page.js';
 import { StoriesPage } from './story/stories-page.js';
 import { UserPage } from './user/user-page.js';

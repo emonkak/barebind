@@ -1,5 +1,11 @@
-import type { Block, HostContainer, Part } from '../abstractions.js';
-import { hasOwn, is, isObject, keys, sequentialEqual } from '../compare.js';
+import type { Block, HostContainer, Part } from '../core/abstractions.js';
+import {
+  hasOwn,
+  is,
+  isObject,
+  keys,
+  sequentialEqual,
+} from '../core/compare.js';
 import { generateNodeFrame } from './debug.js';
 import { DOMAdapterError } from './error.js';
 

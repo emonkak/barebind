@@ -1,4 +1,4 @@
-import type { Block, HostContainer } from '../abstractions.js';
+import type { Block, HostContainer } from '../core/abstractions.js';
 import { DOMAdapterError } from './error.js';
 import type { DOMPart } from './part.js';
 

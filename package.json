@@ -5,8 +5,8 @@
     ".": {
       "import": "./src/index.ts"
     },
-    "./addons/*": {
-      "import": "./src/addons/*.ts"
+    "./*": {
+      "import": "./src/*.ts"
     }
   },
   "publishConfig": {
@@ -15,9 +15,9 @@
         "import": "./lib/index.js",
         "types": "./lib/index.d.ts"
       },
-      "./addons/*": {
-        "import": "./lib/addons/*.js",
-        "types": "./lib/addons/*.d.ts"
+      "./*": {
+        "import": "./src/*.js",
+        "types": "./lib/*.d.ts"
       }
     }
   },
