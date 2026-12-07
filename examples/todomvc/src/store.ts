@@ -1,4 +1,4 @@
-import { Cursor } from 'barebind/signal';
+import { Slice } from 'barebind/signal';
 
 export interface Todo {
   id: string;
@@ -31,10 +31,10 @@ export class TodoState {
 }
 
 export class TodoStore {
-  readonly state$: Cursor<TodoState>;
+  readonly state$: Slice<TodoState>;
 
   constructor(initialState: TodoState) {
-    this.state$ = Cursor.of(initialState);
+    this.state$ = Slice.from(initialState);
   }
 
   addTodo(title: string): void {

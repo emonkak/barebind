@@ -16,7 +16,7 @@ const FLAG_DELETED_PROPERTY /*      */ = 0b1000000000;
 
 const UNWRAP_TAG = Symbol();
 
-interface CursorDescriptor<T> {
+interface SliceDescriptor<T> {
   value?: T | undefined;
   get?: (() => T) | undefined;
   set?: ((value: T) => void) | undefined;
@@ -35,21 +35,21 @@ type NormalizedKey = string | symbol;
 
 type Primitive = bigint | string | number | symbol | null | undefined;
 
-export class Cursor<T> extends WritableSignal<T> {
-  private readonly _descriptor: CursorDescriptor<T>;
+export class Slice<T> extends WritableSignal<T> {
+  private readonly _descriptor: SliceDescriptor<T>;
   private readonly _key: NormalizedKey | null;
-  private _parent: Cursor<unknown> | null;
+  private _parent: Slice<unknown> | null;
   /** @internal */
-  _children: Map<NormalizedKey, Cursor<unknown>> | undefined;
+  _children: Map<NormalizedKey, Slice<unknown>> | undefined;
   /** @internal */
-  _sources: Map<Cursor<unknown>, number> | undefined;
+  _sources: Map<Slice<unknown>, number> | undefined;
   /** @internal */
-  _targets: Set<Cursor<unknown>> | undefined;
+  _targets: Set<Slice<unknown>> | undefined;
   /** @internal */
   _flags: number;
 
-  static of<T>(value: T): Cursor<T> {
-    return new Cursor(
+  static from<T>(value: T): Slice<T> {
+    return new Slice(
       { value },
       null,
       null,
@@ -58,9 +58,9 @@ export class Cursor<T> extends WritableSignal<T> {
   }
 
   constructor(
-    descriptor: CursorDescriptor<T>,
+    descriptor: SliceDescriptor<T>,
     key: NormalizedKey | null,
-    parent: Cursor<any> | null,
+    parent: Slice<any> | null,
     flags: number,
   ) {
     super();
@@ -105,11 +105,11 @@ export class Cursor<T> extends WritableSignal<T> {
 
   get<K extends keyof NonPrimitive<T>>(
     key: K,
-  ): T extends object ? Cursor<Get<NonPrimitive<T>, K>> : undefined;
+  ): T extends object ? Slice<Get<NonPrimitive<T>, K>> : undefined;
   get<K extends PropertyKey>(
     key: string extends K ? K : never,
-  ): T extends object ? Cursor<unknown> : undefined;
-  get(key: PropertyKey): Cursor<any> | undefined {
+  ): T extends object ? Slice<unknown> : undefined;
+  get(key: PropertyKey): Slice<any> | undefined {
     const value = this.read();
     return isNonPrimitive(value)
       ? getChild(this, value, normalizeKey(key))
@@ -183,7 +183,7 @@ export class Cursor<T> extends WritableSignal<T> {
       } finally {
         callEach(revokes);
       }
-      reconcileSources(this as Cursor<unknown>, version);
+      reconcileSources(this as Slice<unknown>, version);
       this._flags |= FLAG_MEMOIZED_VALUE;
     }
     return descriptor.value!;
@@ -237,10 +237,10 @@ function callEach(fs: (() => void)[]): void {
 }
 
 function createProxy<T>(
-  parent: Cursor<T>,
+  parent: Slice<T>,
   target: T & object,
   revokes: (() => void)[],
-  track: (source: Cursor<unknown>) => Cursor<unknown> = identity,
+  track: (source: Slice<unknown>) => Slice<unknown> = identity,
 ): T & object {
   const { proxy, revoke } = Proxy.revocable(target, {
     deleteProperty(target, key) {
@@ -339,14 +339,14 @@ function finalize<T>(value: T): T {
 }
 
 function getChild<T>(
-  parent: Cursor<T>,
+  parent: Slice<T>,
   context: T & object,
   key: NormalizedKey,
-): Cursor<unknown> {
+): Slice<unknown> {
   return (parent._children ??= new Map()).getOrInsertComputed(key, (key) => {
     const rawDescriptor = getPropertyDescriptor(context, key);
     if (rawDescriptor === undefined) {
-      return new Cursor<unknown>(
+      return new Slice<unknown>(
         { value: undefined },
         key,
         parent,
@@ -363,7 +363,7 @@ function getChild<T>(
             set: rawDescriptor.set,
             context,
           };
-    return new Cursor(descriptor, key, parent, flags);
+    return new Slice(descriptor, key, parent, flags);
   });
 }
 
@@ -416,7 +416,7 @@ function normalizeKey(key: PropertyKey): NormalizedKey {
 }
 
 function reconcileSources(
-  target: Cursor<unknown>,
+  target: Slice<unknown>,
   expectedVersion: number,
 ): void {
   const sources = target._sources;

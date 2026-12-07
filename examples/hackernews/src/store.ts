@@ -1,4 +1,4 @@
-import { Cursor } from 'barebind/signal';
+import { Slice } from 'barebind/signal';
 
 const STORY_API_ORIGIN = 'https://node-hnapi.herokuapp.com';
 const USER_API_ORIGIN = 'https://hacker-news.firebaseio.com';
@@ -75,9 +75,9 @@ export class UserState {
 }
 
 export class AppStore {
-  readonly itemState$: Cursor<ItemState> = Cursor.of(new ItemState());
-  readonly storyState$: Cursor<StoryState> = Cursor.of(new StoryState());
-  readonly userState$: Cursor<UserState> = Cursor.of(new UserState());
+  readonly itemState$: Slice<ItemState> = Slice.from(new ItemState());
+  readonly storyState$: Slice<StoryState> = Slice.from(new StoryState());
+  readonly userState$: Slice<UserState> = Slice.from(new UserState());
 
   async fetchItem(id: number): Promise<void> {
     const isLoading$ = this.itemState$.get('isLoading');

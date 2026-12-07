@@ -1,12 +1,12 @@
 import { describe, expect, it, vi } from 'vitest';
-import { Cursor, unwrap } from '@/signal/cursor.js';
 import { Signal } from '@/signal/signal.js';
+import { Slice, unwrap } from '@/signal/slice.js';
 
-describe('Cursor', () => {
+describe('Slice', () => {
   describe('static from()', () => {
-    it('creates a Cursor from the value', () => {
+    it('creates a Slice from the value', () => {
       const value = { count: 0 };
-      const state$ = Cursor.of(value);
+      const state$ = Slice.from(value);
       expect(state$.value).toStrictEqual({ count: 0 });
     });
   });
@@ -14,17 +14,17 @@ describe('Cursor', () => {
   describe('get value()', () => {
     it('returns the initial state at first', () => {
       const intialState = {};
-      const state$ = Cursor.of(intialState);
+      const state$ = Slice.from(intialState);
       expect(state$.value).toBe(intialState);
     });
 
     it('returns the same reference if no changes were made', () => {
-      const state$ = Cursor.of({ count: 0 });
+      const state$ = Slice.from({ count: 0 });
       expect(state$.value).toBe(state$.value);
     });
 
     it('reflects pending property changes after reading', () => {
-      const state$ = Cursor.of({ count: 0 });
+      const state$ = Slice.from({ count: 0 });
       const count$ = state$.get('count');
 
       count$.value = 5;
@@ -34,7 +34,7 @@ describe('Cursor', () => {
 
   describe('set value()', () => {
     it('replaces the entire value', () => {
-      const state$ = Cursor.of({ count: 0 });
+      const state$ = Slice.from({ count: 0 });
       const nextState = { count: 10 };
 
       state$.value = nextState;
@@ -42,7 +42,7 @@ describe('Cursor', () => {
     });
 
     it('notifies callbacks', () => {
-      const state$ = Cursor.of({ count: 0 });
+      const state$ = Slice.from({ count: 0 });
       const callback = vi.fn();
 
       state$.subscribe(callback);
@@ -58,7 +58,7 @@ describe('Cursor', () => {
     });
 
     it('propagates to ancestors when a deep property value changes', () => {
-      const state$ = Cursor.of({ nested: { value: 1 } });
+      const state$ = Slice.from({ nested: { value: 1 } });
       const callback = vi.fn();
 
       state$.subscribe(callback);
@@ -74,7 +74,7 @@ describe('Cursor', () => {
     });
 
     it('does not propagate to the parent when a deep property value is unchanged', () => {
-      const state$ = Cursor.of({ nested: { value: 1 } });
+      const state$ = Slice.from({ nested: { value: 1 } });
       const callback = vi.fn();
       const version = state$.version;
 
@@ -89,7 +89,7 @@ describe('Cursor', () => {
 
   describe('get version()', () => {
     it('increments on root value assignment', () => {
-      const state$ = Cursor.of({ count: 0 });
+      const state$ = Slice.from({ count: 0 });
 
       let version = state$.version;
       state$.value = { count: 1 };
@@ -101,7 +101,7 @@ describe('Cursor', () => {
     });
 
     it('increments on property assignment', () => {
-      const state$ = Cursor.of({ count: 0 });
+      const state$ = Slice.from({ count: 0 });
       const version = state$.version;
 
       state$.get('count').value = 5;
@@ -109,7 +109,7 @@ describe('Cursor', () => {
     });
 
     it('increments on property assignment in scope', () => {
-      const state$ = Cursor.of({ count: 0 });
+      const state$ = Slice.from({ count: 0 });
       const version = state$.version;
 
       state$.scope((state) => {
@@ -119,7 +119,7 @@ describe('Cursor', () => {
     });
 
     it('increments on property deletion', () => {
-      const state$ = Cursor.of({ a: 0, b: 1 } as Record<string, number>);
+      const state$ = Slice.from({ a: 0, b: 1 } as Record<string, number>);
       const version = state$.version;
 
       state$.get('a').delete();
@@ -127,7 +127,7 @@ describe('Cursor', () => {
     });
 
     it('increments on property deletion in scope', () => {
-      const state$ = Cursor.of({ a: 0, b: 1 } as Record<string, number>);
+      const state$ = Slice.from({ a: 0, b: 1 } as Record<string, number>);
       const version = state$.version;
 
       state$.scope((state) => {
@@ -138,49 +138,49 @@ describe('Cursor', () => {
   });
 
   describe('get()', () => {
-    it('returns a Cursor for a writable property', () => {
-      const state$ = Cursor.of({ value: 123 });
+    it('returns a Slice for a writable property', () => {
+      const state$ = Slice.from({ value: 123 });
       const value$ = state$.get('value');
       expect(value$.value).toBe(123);
     });
 
-    it('returns a Cursor for a read-only accessor', () => {
+    it('returns a Slice for a read-only accessor', () => {
       const state = {
         get value() {
           return 123;
         },
       };
-      const state$ = Cursor.of(state);
+      const state$ = Slice.from(state);
       const value$ = state$.get('value');
       expect(value$.value).toBe(123);
     });
 
-    it('returns a Cursor for a read-only accessor returning a reference to other property', () => {
+    it('returns a Slice for a read-only accessor returning a reference to other property', () => {
       const state = {
         internalCounter: { count: 0 },
         get counter(): { count: number } {
           return this.internalCounter;
         },
       };
-      const state$ = Cursor.of(state);
+      const state$ = Slice.from(state);
       const internalCounter$ = state$.get('internalCounter');
       const counter$ = state$.get('counter');
       expect(counter$.value).toStrictEqual(internalCounter$.value);
     });
 
-    it('returns a Cursor for a write-only accessor', () => {
+    it('returns a Slice for a write-only accessor', () => {
       const state = {
         internalValue: 0,
         set value(value: number) {
           this.internalValue = value;
         },
       };
-      const state$ = Cursor.of(state);
+      const state$ = Slice.from(state);
       const value$ = state$.get('value');
       expect(value$.value).toBe(undefined);
     });
 
-    it('returns a Cursor for a read-write accessor', () => {
+    it('returns a Slice for a read-write accessor', () => {
       const state = {
         internalValue: 123,
         get value(): number {
@@ -190,12 +190,12 @@ describe('Cursor', () => {
           this.internalValue = value;
         },
       };
-      const state$ = Cursor.of(state);
+      const state$ = Slice.from(state);
       const value$ = state$.get('value');
       expect(value$.value).toBe(123);
     });
 
-    it('returns a Cursor for a read-write accessor returning a reference to other property', () => {
+    it('returns a Slice for a read-write accessor returning a reference to other property', () => {
       const state = {
         internalCounter: { count: 0 },
         get counter(): { count: number } {
@@ -205,36 +205,36 @@ describe('Cursor', () => {
           this.internalCounter = counter;
         },
       };
-      const state$ = Cursor.of(state);
+      const state$ = Slice.from(state);
       const internalCounter$ = state$.get('internalCounter');
       const counter$ = state$.get('counter');
       expect(counter$.value).toBe(internalCounter$.value);
     });
 
-    it('returns a Cursor for an array index', () => {
-      const state$ = Cursor.of([1, 2, 3]);
+    it('returns a Slice for an array index', () => {
+      const state$ = Slice.from([1, 2, 3]);
       const item$ = state$.get(0);
       expect(item$.value).toBe(1);
     });
 
-    it('returns the same Cursor instance for the same property', () => {
-      const state$ = Cursor.of({ count: 0 });
+    it('returns the same Slice instance for the same property', () => {
+      const state$ = Slice.from({ count: 0 });
       const count$ = state$.get('count');
       expect(state$.get('count')).toBe(count$);
     });
 
     it('returns undefined for primitives', () => {
-      const state$ = Cursor.of(123);
+      const state$ = Slice.from(123);
       expect(state$.get('toString')).toBe(undefined);
     });
 
     it('returns undefined for missing keys', () => {
-      const state$ = Cursor.of({});
+      const state$ = Slice.from({});
       expect(state$.get('foo' as string).value).toBe(undefined);
     });
 
     it('reflects mutations for a writable property', () => {
-      const state$ = Cursor.of({ count: 0 });
+      const state$ = Slice.from({ count: 0 });
       const count$ = state$.get('count');
 
       count$.value = 10;
@@ -249,7 +249,7 @@ describe('Cursor', () => {
           return this.count * 2;
         },
       };
-      const state$ = Cursor.of(State);
+      const state$ = Slice.from(State);
       const count$ = state$.get('count');
       const doubledCount$ = state$.get('doubledCount');
 
@@ -265,7 +265,7 @@ describe('Cursor', () => {
           return { count: this.counter.count * 2 };
         },
       };
-      const state$ = Cursor.of(state);
+      const state$ = Slice.from(state);
       const count$ = state$.get('counter').get('count');
       const doubledCounter$ = state$.get('doubledCounter');
       const doubledCount$ = doubledCounter$.get('count');
@@ -286,7 +286,7 @@ describe('Cursor', () => {
           this.internalValue = value;
         },
       };
-      const state$ = Cursor.of(state);
+      const state$ = Slice.from(state);
       const value$ = state$.get('value');
 
       value$.value = 10;
@@ -306,7 +306,7 @@ describe('Cursor', () => {
           this.internalCount = count;
         },
       };
-      const state$ = Cursor.of(state);
+      const state$ = Slice.from(state);
       const count$ = state$.get('count');
 
       count$.value++;
@@ -324,7 +324,7 @@ describe('Cursor', () => {
           this.internalCounter = counter;
         },
       };
-      const state$ = Cursor.of(state);
+      const state$ = Slice.from(state);
       const internalCounter$ = state$.get('internalCounter');
       const counter$ = state$.get('counter');
 
@@ -338,7 +338,7 @@ describe('Cursor', () => {
     });
 
     it('reflects mutations for an array', () => {
-      const state$ = Cursor.of([1, 2, 3]);
+      const state$ = Slice.from([1, 2, 3]);
 
       state$.get(0).value = 10;
       expect(state$.value).toStrictEqual([10, 2, 3]);
@@ -351,7 +351,7 @@ describe('Cursor', () => {
           return this.internalCounter;
         },
       };
-      const state$ = Cursor.of(state);
+      const state$ = Slice.from(state);
       const internalCounter$ = state$.get('internalCounter');
       const counter$ = state$.get('counter');
       const count$ = internalCounter$.get('count');
@@ -371,7 +371,7 @@ describe('Cursor', () => {
           this._counter = counter;
         },
       };
-      const state$ = Cursor.of(state);
+      const state$ = Slice.from(state);
       const privateCounter$ = state$.get('_counter');
       const counter$ = state$.get('counter');
 
@@ -380,7 +380,7 @@ describe('Cursor', () => {
     });
 
     it('ignores stale property mutations after property reassignment', () => {
-      const state$ = Cursor.of({ nested: { value: 0 } });
+      const state$ = Slice.from({ nested: { value: 0 } });
       const nested$ = state$.get('nested');
       const value$ = nested$.get('value');
 
@@ -390,7 +390,7 @@ describe('Cursor', () => {
     });
 
     it('ignores stale property mutations after owner is set to null', () => {
-      const state$ = Cursor.of({ nested: { value: 0 } } as {
+      const state$ = Slice.from({ nested: { value: 0 } } as {
         nested: { value: number } | null;
       });
       const nested$ = state$.get('nested');
@@ -407,7 +407,7 @@ describe('Cursor', () => {
           return 1;
         }
       }
-      const state$ = Cursor.of(new State());
+      const state$ = Slice.from(new State());
       const id$ = state$.get('id');
       expect(() => {
         (id$ as any).value = 2;
@@ -421,7 +421,7 @@ describe('Cursor', () => {
           return this._counter;
         },
       };
-      const state$ = Cursor.of(state);
+      const state$ = Slice.from(state);
       const counter$ = state$.get('counter');
       const count$ = counter$.get('count');
 
@@ -434,14 +434,14 @@ describe('Cursor', () => {
 
   describe('delete()', () => {
     it('deletes a property of the owner', () => {
-      const state$ = Cursor.of({ a: 0, b: 1 } as Record<string, number>);
+      const state$ = Slice.from({ a: 0, b: 1 } as Record<string, number>);
 
       state$.get('a').delete();
       expect(state$.value).toStrictEqual({ b: 1 });
     });
 
     it('notifies when a property is deleted', () => {
-      const state$ = Cursor.of({ a: 0, b: 1 } as Record<string, number>);
+      const state$ = Slice.from({ a: 0, b: 1 } as Record<string, number>);
       const callback = vi.fn();
 
       state$.subscribe(callback);
@@ -455,7 +455,7 @@ describe('Cursor', () => {
     });
 
     it('throws when trying to delete the root', () => {
-      const state$ = Cursor.of({ a: 0, b: 1 } as Record<string, number>);
+      const state$ = Slice.from({ a: 0, b: 1 } as Record<string, number>);
 
       expect(() => {
         state$.delete();
@@ -465,38 +465,38 @@ describe('Cursor', () => {
 
   describe('scope()', () => {
     it('returns the same primitive value of the state', () => {
-      const state$ = Cursor.of(123);
+      const state$ = Slice.from(123);
       const state = state$.scope((state) => state);
       expect(state).toBe(123);
     });
 
     it('returns the same primitive value for properties', () => {
-      const state$ = Cursor.of({ value: 123 });
+      const state$ = Slice.from({ value: 123 });
       const state = state$.scope((state) => state.value);
       expect(state).toBe(123);
     });
 
     it('returns a new primitive value when changed', () => {
-      const state$ = Cursor.of({ count: 0 });
+      const state$ = Slice.from({ count: 0 });
       const count = state$.scope((state) => ++state.count);
       expect(count).toBe(1);
     });
 
     it('returns the same object reference of the state', () => {
-      const state$ = Cursor.of({ value: 123 });
+      const state$ = Slice.from({ value: 123 });
       const state = state$.scope((state) => unwrap(state));
       expect(state).toBe(state$.value);
     });
 
     it('returns the same object reference for properties', () => {
-      const state$ = Cursor.of({ nested: { value: 123 } });
+      const state$ = Slice.from({ nested: { value: 123 } });
       const state = state$.scope((state) => unwrap(state.nested));
       expect(state).toBe(state$.value.nested);
     });
 
     it('returns the same object even when the object is modified', () => {
       const state = { count: 0 };
-      const state$ = Cursor.of(state);
+      const state$ = Slice.from(state);
       expect(
         state$.scope((state) => {
           state.count++;
@@ -506,7 +506,7 @@ describe('Cursor', () => {
     });
 
     it('returns a computed value via getter', () => {
-      const state$ = Cursor.of({
+      const state$ = Slice.from({
         count: 0,
         get doubledCount() {
           return this.count * 2;
@@ -520,7 +520,7 @@ describe('Cursor', () => {
     });
 
     it('returns a computed value via getter returning object', () => {
-      const state$ = Cursor.of({
+      const state$ = Slice.from({
         counter: { count: 0 },
         get doubledCounter() {
           return { count: this.counter.count * 2 };
@@ -534,12 +534,12 @@ describe('Cursor', () => {
     });
 
     it('returns object keys via proxy', () => {
-      const state$ = Cursor.of({ a: 0, b: 1 });
+      const state$ = Slice.from({ a: 0, b: 1 });
       expect(state$.scope(Object.keys)).toStrictEqual(['a', 'b']);
     });
 
     it('returns array keys via proxy', () => {
-      const state$ = Cursor.of([] as number[]);
+      const state$ = Slice.from([] as number[]);
 
       state$.get(0).value = 0;
       state$.get(1).value = 2;
@@ -548,17 +548,17 @@ describe('Cursor', () => {
     });
 
     it('returns the unwrapped state when the proxy is returned', () => {
-      const state$ = Cursor.of({});
+      const state$ = Slice.from({});
       expect(state$.scope((state) => state)).toStrictEqual({});
     });
 
     it('returns the unwrapped nested state when a nested proxy is returned', () => {
-      const state$ = Cursor.of({ nested: {} });
+      const state$ = Slice.from({ nested: {} });
       expect(state$.scope((state) => state.nested)).toStrictEqual({});
     });
 
     it('unwraps proxied values contained in the returned value', () => {
-      const state$ = Cursor.of({});
+      const state$ = Slice.from({});
       expect(
         state$.scope((state) => ({
           state,
@@ -567,7 +567,7 @@ describe('Cursor', () => {
     });
 
     it('swaps nested object properties via proxies', () => {
-      const state$ = Cursor.of({ a: { id: 'a' }, b: { id: 'b' } });
+      const state$ = Slice.from({ a: { id: 'a' }, b: { id: 'b' } });
 
       state$.scope((state) => {
         const tmp = state.a;
@@ -585,7 +585,7 @@ describe('Cursor', () => {
           this.count++;
         }
       }
-      const state$ = Cursor.of(new Counter());
+      const state$ = Slice.from(new Counter());
 
       state$.scope((state) => {
         state.increment();
@@ -595,7 +595,7 @@ describe('Cursor', () => {
     });
 
     it('mutates an object via setter', () => {
-      const state$ = Cursor.of({
+      const state$ = Slice.from({
         _count: 0,
         get count() {
           return this._count;
@@ -613,7 +613,7 @@ describe('Cursor', () => {
     });
 
     it('mutates an array', () => {
-      const state$ = Cursor.of([] as number[]);
+      const state$ = Slice.from([] as number[]);
 
       state$.scope((state) => {
         state.push(0);
@@ -626,7 +626,7 @@ describe('Cursor', () => {
     });
 
     it('filters a primitive array', () => {
-      const state$ = Cursor.of({ items: [0, 1, 2, 3] });
+      const state$ = Slice.from({ items: [0, 1, 2, 3] });
 
       state$.scope((state) => {
         state.items = state.items.filter((n) => n % 2 === 0);
@@ -636,7 +636,7 @@ describe('Cursor', () => {
     });
 
     it('filters an object array', () => {
-      const state$ = Cursor.of({
+      const state$ = Slice.from({
         items: [{ value: 0 }, { value: 1 }, { value: 2 }, { value: 3 }],
       });
 
@@ -650,7 +650,7 @@ describe('Cursor', () => {
     });
 
     it('adds a dynamic property', () => {
-      const state$ = Cursor.of({} as Record<string, number>);
+      const state$ = Slice.from({} as Record<string, number>);
 
       state$.scope((state) => {
         state['a'] = 0;
@@ -668,7 +668,7 @@ describe('Cursor', () => {
     });
 
     it('deletes a property', () => {
-      const state$ = Cursor.of({ a: 0, b: 1 } as Record<string, number>);
+      const state$ = Slice.from({ a: 0, b: 1 } as Record<string, number>);
 
       state$.scope((state) => {
         delete state['a'];
@@ -685,7 +685,7 @@ describe('Cursor', () => {
     });
 
     it('resets a deleted property', () => {
-      const state$ = Cursor.of({ a: 0 } as Record<string, number>);
+      const state$ = Slice.from({ a: 0 } as Record<string, number>);
 
       state$.scope((state) => {
         delete state['a'];
@@ -696,7 +696,7 @@ describe('Cursor', () => {
     });
 
     it('revokes the proxy after call', () => {
-      const state$ = Cursor.of({});
+      const state$ = Slice.from({});
 
       let leakedProxy: {};
       state$.scope((state) => {
@@ -708,7 +708,7 @@ describe('Cursor', () => {
     });
 
     it('revokes the nested proxy after call', () => {
-      const state$ = Cursor.of({ nested: {} });
+      const state$ = Slice.from({ nested: {} });
 
       let leakedProxy: {};
       state$.scope((state) => {
@@ -727,7 +727,7 @@ describe('Cursor', () => {
         }
       }
       const state = new State();
-      const state$ = Cursor.of(state);
+      const state$ = Slice.from(state);
       const count$ = state$.get('count');
       const doublyCount$ = state$.get('doublyCount');
 
@@ -750,7 +750,7 @@ describe('Cursor', () => {
           return this.condition ? this.primaryCount : this.secondaryCount;
         },
       };
-      const state$ = Cursor.of(state);
+      const state$ = Slice.from(state);
       const condition$ = state$.get('condition');
       const primaryCount$ = state$.get('primaryCount');
       const secondaryCount$ = state$.get('secondaryCount');
@@ -778,7 +778,7 @@ describe('Cursor', () => {
     });
 
     it('throws when trying to set a read-only property', () => {
-      const state$ = Cursor.of({
+      const state$ = Slice.from({
         count: 0,
         get doubledCount() {
           return this.count * 2;
@@ -792,7 +792,7 @@ describe('Cursor', () => {
     });
 
     it('throws when trying to set a frozen property', () => {
-      const state$ = Cursor.of(Object.freeze({ count: 0 }));
+      const state$ = Slice.from(Object.freeze({ count: 0 }));
       expect(() =>
         state$.scope((state: any) => {
           state.count++;
@@ -801,7 +801,7 @@ describe('Cursor', () => {
     });
 
     it('throws when trying to delete a frozen property', () => {
-      const state$ = Cursor.of(Object.freeze({ count: 0 }));
+      const state$ = Slice.from(Object.freeze({ count: 0 }));
       expect(() =>
         state$.scope((state: any) => {
           delete state.count;
@@ -812,7 +812,7 @@ describe('Cursor', () => {
 
   describe('subscribe()', () => {
     it('notifies on root value change', () => {
-      const state$ = Cursor.of({ count: 0 });
+      const state$ = Slice.from({ count: 0 });
       const callback = vi.fn();
 
       state$.subscribe(callback);
@@ -828,7 +828,7 @@ describe('Cursor', () => {
     });
 
     it('notifies on property change', () => {
-      const state$ = Cursor.of({ items: [{ id: 1 }] });
+      const state$ = Slice.from({ items: [{ id: 1 }] });
       const callback = vi.fn();
 
       state$.subscribe(callback);
@@ -848,7 +848,7 @@ describe('Cursor', () => {
     });
 
     it('notifies on nested property change', () => {
-      const state$ = Cursor.of({ nested: { value: 1 } });
+      const state$ = Slice.from({ nested: { value: 1 } });
       const callback = vi.fn();
 
       state$.subscribe(callback);
@@ -878,7 +878,7 @@ describe('Cursor', () => {
     });
 
     it('notifies when nested property is deleted', () => {
-      const state$ = Cursor.of({
+      const state$ = Slice.from({
         nested: { a: 1, b: 2 } as Record<string, number>,
       });
       const callback = vi.fn();
@@ -901,7 +901,7 @@ describe('Cursor', () => {
     });
 
     it('does not invoke unsubscribed callback', () => {
-      const state$ = Cursor.of({ count: 0 });
+      const state$ = Slice.from({ count: 0 });
       const callback = vi.fn();
       const unsubscribe = state$.subscribe(callback);
 
