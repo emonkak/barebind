@@ -6,6 +6,8 @@ export { Shallow } from './signal/shallow.js';
 export {
   type InvalidationCallback,
   type InvalidationEvent,
+  type Path,
+  type ReadableSignal,
   Signal,
   type Unsubscribe,
   WritableSignal,
