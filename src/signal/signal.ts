@@ -127,3 +127,12 @@ export abstract class WritableSignal<T>
 
   abstract write(value: T): void;
 }
+
+export function flattenPath(path: Path): PropertyKey[] {
+  const keys: PropertyKey[] = [];
+  while (path !== null) {
+    keys.push(path.head);
+    path = path.tail;
+  }
+  return keys;
+}

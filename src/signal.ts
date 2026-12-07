@@ -4,6 +4,7 @@ export { Computed } from './signal/computed.js';
 export { Derived } from './signal/derived.js';
 export { Shallow } from './signal/shallow.js';
 export {
+  flattenPath,
   type InvalidationCallback,
   type InvalidationEvent,
   type Path,
