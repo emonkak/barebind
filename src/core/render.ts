@@ -221,11 +221,11 @@ export function renderComponent(
   node: RenderNode.ComponentNode,
   dispatcher: Dispatcher,
 ): RenderResult {
-  node.state.txId = dispatcher.txId;
   try {
     const result = node.state.renderer.render(node, dispatcher);
-    node.state.pendingLanes &= ~result.finishedLanes;
+    node.state.txId = dispatcher.txId;
     node.state.version++;
+    node.state.pendingLanes &= ~result.finishedLanes;
     return result;
   } catch (cause) {
     throw RenderError.withScope(node, 'An error occurred during rendering.', {
