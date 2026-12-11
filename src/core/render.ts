@@ -8,7 +8,7 @@ import {
   type Scope,
   type VElement,
 } from './abstractions.js';
-import { captureOwnerStack, nameOf } from './debug.js';
+import { captureOwnerStack, formatOwnerStack } from './debug.js';
 
 export class RenderError extends Error {
   static withScope(scope: Scope, message: string, options?: ErrorOptions) {
@@ -244,16 +244,4 @@ function buildKeyToIndexMap<T>(
     keyToIndexMap.set(keys[i]!, i);
   }
   return keyToIndexMap;
-}
-
-function formatOwnerStack(ownerStack: object[]): string {
-  const tail = ownerStack.length - 1;
-  return ownerStack
-    .map((owner, i) => {
-      const prefix = i === 0 ? '' : '   '.repeat(i - 1) + '`- ';
-      const suffix = i === tail ? ' <- ERROR occurred here!' : '';
-      const name = nameOf(owner);
-      return prefix + name + suffix;
-    })
-    .join('\n');
 }
