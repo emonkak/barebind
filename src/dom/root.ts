@@ -34,7 +34,6 @@ export class DOMRoot {
         prepare: (dispatcher) => {
           const element = wrap(value);
           const oldRoot = this._root.children[0];
-          const version = ++this._version;
           if (oldRoot !== undefined) {
             const newRoot = dispatcher.diff(
               oldRoot,
@@ -43,6 +42,7 @@ export class DOMRoot {
               0,
               this._root,
             );
+            const version = ++this._version;
             return () => {
               if (this._version === version) {
                 patch(oldRoot, newRoot);
@@ -57,6 +57,7 @@ export class DOMRoot {
               this._root,
               new ContainerPart(this._container),
             );
+            const version = ++this._version;
             return () => {
               if (this._version === version) {
                 mount(newRoot);
