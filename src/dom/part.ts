@@ -22,10 +22,14 @@ interface StyleMap {
   [key: string]: string | null | undefined;
 }
 
-export abstract class DOMPart implements Part {
-  declare protected readonly _node: Node;
+export abstract class DOMPart<TNode extends Node = Node> implements Part {
+  protected readonly _node: TNode;
 
-  splitPart(): DOMPart {
+  constructor(node: TNode) {
+    this._node = node;
+  }
+
+  splitPart(): DOMPart<TNode> {
     return this;
   }
 
@@ -50,13 +54,11 @@ export abstract class DOMPart implements Part {
   commitUnmount(_value: unknown, _cascade: boolean): void {}
 }
 
-export class AttributePart extends DOMPart {
-  protected override readonly _node: Element;
+export class AttributePart extends DOMPart<Element> {
   protected readonly _name: string;
 
   constructor(node: Element, name: string) {
-    super();
-    this._node = node;
+    super(node);
     this._name = name;
   }
 
@@ -105,7 +107,7 @@ export class EventPart extends AttributePart implements EventListenerObject {
     | null
     | undefined;
 
-  override splitPart(): DOMPart {
+  override splitPart(): DOMPart<Element> {
     return new EventPart(this._node, this._name);
   }
 
@@ -180,14 +182,7 @@ export class PropertyPart extends AttributePart {
   }
 }
 
-export class CharacterDataPart extends DOMPart {
-  protected override readonly _node: CharacterData;
-
-  constructor(node: CharacterData) {
-    super();
-    this._node = node;
-  }
-
+export class CharacterDataPart extends DOMPart<CharacterData> {
   override commitMount(value: unknown): void {
     this._node.data = toStringOrEmpty(value);
   }
@@ -215,20 +210,13 @@ export class ChildNodePart extends CharacterDataPart {
   }
 }
 
-export class ContainerPart extends DOMPart {
-  private readonly _container: HostContainer;
-
-  constructor(container: HostContainer) {
-    super();
-    this._container = container;
-  }
-
+export class ContainerPart extends DOMPart<HostContainer> {
   override mountBlock(block: Block, afterNode: ChildNode | null): void {
-    block.mountInto(this._container, afterNode);
+    block.mountInto(this._node, afterNode);
   }
 
   override moveBlock(block: Block, afterNode: ChildNode | null): void {
-    block.moveInto(this._container, afterNode);
+    block.moveInto(this._node, afterNode);
   }
 
   override unmountBlock(block: Block, _cascade: boolean): void {
@@ -236,16 +224,10 @@ export class ContainerPart extends DOMPart {
   }
 }
 
-export class ElementPart extends DOMPart {
-  protected override readonly _node: Element;
+export class ElementPart extends DOMPart<Element> {
   private _cleanup: (() => void) | undefined;
 
-  constructor(node: Element) {
-    super();
-    this._node = node;
-  }
-
-  override splitPart(): DOMPart {
+  override splitPart(): DOMPart<Element> {
     return new ElementPart(this._node);
   }
 
