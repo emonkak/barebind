@@ -66,6 +66,16 @@ describe('Template', () => {
     expect(container.innerHTML).toBe('<!---->');
   });
 
+  it('preserves comment nodes', async () => {
+    const template = html`
+      <div>
+        <!-- Comment -->
+      </div>
+    `;
+    await root.render(template).finished;
+    expect(container.innerHTML).toBe('<div><!-- Comment --></div>');
+  });
+
   it('preserves sibling element positions when switching templates', async () => {
     const render = (child1: unknown, child2: unknown) => html`
       <div>
