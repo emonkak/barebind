@@ -21,11 +21,11 @@ import { renderComponent } from './render.js';
 import { Ref, wrap } from './vnode.js';
 
 const enum HookType {
-  FINALIZER = 0,
-  EFFECT = 1,
+  Finalizer = 0,
+  Effect = 1,
   ID = 2,
-  MEMO = 3,
-  REDUCER = 4,
+  Memo = 3,
+  Reducer = 4,
 }
 
 export interface DispatchOptions<TState> extends UpdateOptions {
@@ -91,11 +91,11 @@ type Hook =
 
 namespace Hook {
   export interface FinalizerHook {
-    type: HookType.FINALIZER;
+    type: HookType.Finalizer;
   }
 
   export interface EffectHook {
-    type: HookType.EFFECT;
+    type: HookType.Effect;
     setup: EffectSetup;
     deps: readonly unknown[] | null | undefined;
     cleanup: EffectCleanup | void;
@@ -108,13 +108,13 @@ namespace Hook {
   }
 
   export interface MemoHook<TResult> {
-    type: HookType.MEMO;
+    type: HookType.Memo;
     result: TResult;
     deps: readonly unknown[] | null | undefined;
   }
 
   export interface ReducerHook<TState, TAction> {
-    type: HookType.REDUCER;
+    type: HookType.Reducer;
     dispatcher: ActionDispatcher<TState, TAction>;
     memoizedActions: Action<TState, TAction>[];
     memoizedState: TState;
@@ -200,13 +200,13 @@ export class RenderContext {
     let currentHook = this._hooks[this._hookIndex++];
 
     if (currentHook !== undefined) {
-      ensureHookType(currentHook, HookType.EFFECT);
+      ensureHookType(currentHook, HookType.Effect);
       currentHook.dirty ||= areDependenciesChanged(currentHook.deps, deps);
       currentHook.setup = setup;
       currentHook.deps = deps;
     } else {
       currentHook = {
-        type: HookType.EFFECT,
+        type: HookType.Effect,
         setup,
         deps,
         cleanup: undefined,
@@ -239,14 +239,14 @@ export class RenderContext {
     let currentHook = this._hooks[this._hookIndex++];
 
     if (currentHook !== undefined) {
-      ensureHookType(currentHook, HookType.MEMO);
+      ensureHookType(currentHook, HookType.Memo);
       if (areDependenciesChanged(currentHook.deps, deps)) {
         currentHook.result = computation();
       }
       currentHook.deps = deps;
     } else {
       currentHook = {
-        type: HookType.MEMO,
+        type: HookType.Memo,
         result: computation(),
         deps,
       };
@@ -270,7 +270,7 @@ export class RenderContext {
     let currentHook = this._hooks[this._hookIndex++];
 
     if (currentHook !== undefined) {
-      ensureHookType(currentHook, HookType.REDUCER);
+      ensureHookType(currentHook, HookType.Reducer);
 
       const { dispatcher, memoizedState, memoizedActions } = currentHook;
       const renderLanes = this._renderLanes;
@@ -333,7 +333,7 @@ export class RenderContext {
         pendingActions: [],
       };
       currentHook = {
-        type: HookType.REDUCER,
+        type: HookType.Reducer,
         memoizedState: dispatcher.currentState,
         memoizedActions: [],
         dispatcher,
@@ -497,7 +497,7 @@ class UpdateComponent<TProps> implements UnitOfWork {
 
 function commitContext(context: RenderContext): void {
   for (const hook of context._hooks) {
-    if (hook.type === HookType.EFFECT && hook.dirty) {
+    if (hook.type === HookType.Effect && hook.dirty) {
       hook.cleanup?.();
       hook.cleanup = hook.setup();
       hook.dirty = false;
@@ -520,9 +520,9 @@ function finalizeContext(context: RenderContext): void {
   let currentHook = context._hooks[context._hookIndex++];
 
   if (currentHook !== undefined) {
-    ensureHookType(currentHook, HookType.FINALIZER);
+    ensureHookType(currentHook, HookType.Finalizer);
   } else {
-    currentHook = { type: HookType.FINALIZER };
+    currentHook = { type: HookType.Finalizer };
     context._hooks.push(currentHook);
     Object.freeze(context._hooks);
   }
@@ -536,7 +536,7 @@ function getInitialState<TState>(initialState: InitialState<TState>): TState {
 
 function releaseContext(context: RenderContext): void {
   for (const hook of context._hooks) {
-    if (hook.type === HookType.EFFECT) {
+    if (hook.type === HookType.Effect) {
       hook.cleanup?.();
       hook.cleanup = undefined;
       hook.dirty = true;

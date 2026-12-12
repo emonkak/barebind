@@ -30,13 +30,13 @@ const ATTRIBUTE_NAME_PATTERN = new RegExp(
 );
 
 const enum HoleType {
-  ATTRIBUTE = 0,
-  CHILD_NODE = 1,
-  ELEMENT = 2,
-  EVENT = 3,
-  LIVE = 4,
-  PROPERTY = 5,
-  TEXT = 6,
+  Attribute = 0,
+  ChildNode = 1,
+  Element = 2,
+  Event = 3,
+  Live = 4,
+  Property = 5,
+  Text = 6,
 }
 
 interface Cursor {
@@ -55,41 +55,41 @@ type Hole =
 
 namespace Hole {
   export interface AttributeHole {
-    type: HoleType.ATTRIBUTE;
+    type: HoleType.Attribute;
     path: number[];
     name: string;
   }
 
   export interface ChildNodeHole {
-    type: HoleType.CHILD_NODE;
+    type: HoleType.ChildNode;
     path: number[];
   }
 
   export interface ElementHole {
-    type: HoleType.ELEMENT;
+    type: HoleType.Element;
     path: number[];
   }
 
   export interface EventHole {
-    type: HoleType.EVENT;
+    type: HoleType.Event;
     path: number[];
     name: string;
   }
 
   export interface LiveHole {
-    type: HoleType.LIVE;
+    type: HoleType.Live;
     path: number[];
     name: string;
   }
 
   export interface PropertyHole {
-    type: HoleType.PROPERTY;
+    type: HoleType.Property;
     path: number[];
     name: string;
   }
 
   export interface TextHole {
-    type: HoleType.TEXT;
+    type: HoleType.Text;
     path: number[];
   }
 }
@@ -206,7 +206,7 @@ function collectAttributeHoles(
 
     if (name === marker && value === '') {
       hole = {
-        type: HoleType.ELEMENT,
+        type: HoleType.Element,
         path: path.slice(),
       };
     } else if (value === marker) {
@@ -224,28 +224,28 @@ function collectAttributeHoles(
       switch (caseSensitiveName[0]) {
         case '@':
           hole = {
-            type: HoleType.EVENT,
+            type: HoleType.Event,
             path: path.slice(),
             name: caseSensitiveName.slice(1),
           };
           break;
         case '$':
           hole = {
-            type: HoleType.LIVE,
+            type: HoleType.Live,
             path: path.slice(),
             name: caseSensitiveName.slice(1),
           };
           break;
         case '.':
           hole = {
-            type: HoleType.PROPERTY,
+            type: HoleType.Property,
             path: path.slice(),
             name: caseSensitiveName.slice(1),
           };
           break;
         default:
           hole = {
-            type: HoleType.ATTRIBUTE,
+            type: HoleType.Attribute,
             path: path.slice(),
             name: caseSensitiveName,
           };
@@ -299,7 +299,7 @@ function incrementCursor(cursor: Cursor): void {
 
 function isFirstRootNodeHole(hole: Hole): boolean {
   return (
-    hole.type === HoleType.CHILD_NODE &&
+    hole.type === HoleType.ChildNode &&
     hole.path.length === 1 &&
     hole.path[0] === 0
   );
@@ -417,7 +417,7 @@ function parseTemplate(
             advanceCursor(cursor);
           }
           holes.push({
-            type: HoleType.TEXT,
+            type: HoleType.Text,
             path: cursor.path.slice(),
           });
           currentNode = (currentNode as Text).splitText(0);
@@ -440,7 +440,7 @@ function parseTemplate(
           stripTrailingSlash((currentNode as Comment).data).trim() === marker
         ) {
           holes.push({
-            type: HoleType.CHILD_NODE,
+            type: HoleType.ChildNode,
             path: cursor.path.slice(),
           });
           (currentNode as Comment).data = '';
@@ -471,7 +471,7 @@ function parseTemplate(
 
 function resolvePart(hole: Hole, node: Node): DOMPart {
   switch (hole.type) {
-    case HoleType.ATTRIBUTE:
+    case HoleType.Attribute:
       switch (hole.name.toLowerCase()) {
         case 'class':
           return new ClassPart(node as Element, hole.name);
@@ -480,17 +480,17 @@ function resolvePart(hole: Hole, node: Node): DOMPart {
         default:
           return new AttributePart(node as Element, hole.name);
       }
-    case HoleType.EVENT:
+    case HoleType.Event:
       return new EventPart(node as Element, hole.name);
-    case HoleType.CHILD_NODE:
+    case HoleType.ChildNode:
       return new ChildNodePart(node as Comment);
-    case HoleType.ELEMENT:
+    case HoleType.Element:
       return new ElementPart(node as Element);
-    case HoleType.LIVE:
+    case HoleType.Live:
       return new LivePart(node as Element, hole.name);
-    case HoleType.PROPERTY:
+    case HoleType.Property:
       return new PropertyPart(node as Element, hole.name);
-    case HoleType.TEXT:
+    case HoleType.Text:
       return new CharacterDataPart(node as Text);
   }
 }
