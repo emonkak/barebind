@@ -37,7 +37,10 @@ describe('Transition', () => {
                 setTransition(transition, { flushSync: true, transition }),
               ),
             );
-          }}>${transition}</button>
+          }}
+        >
+          ${transition}
+        </button>
       `;
     });
 

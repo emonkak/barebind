@@ -121,8 +121,8 @@ describe('Template', () => {
     const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
 
     const template = html`
-        <div>${html`<span>nested</span>`}</div>
-      `;
+      <div>${html`<span>nested</span>`}</div>
+    `;
     await root.render(template).finished;
 
     expect(warnSpy).toHaveBeenCalledOnce();
@@ -137,10 +137,10 @@ describe('Template', () => {
     const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
 
     const template = html`
-        <div>
-          <${html`<span>nested</span>`}>
-        </div>
-      `;
+      <div>
+        <${html`<span>nested</span>`}>
+      </div>
+    `;
     await root.render(template).finished;
 
     expect(warnSpy).not.toHaveBeenCalled();
