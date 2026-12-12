@@ -139,24 +139,21 @@ export class DOMTemplate {
     const fragment = document.importNode(this._template.content, true);
     const holes = this._holes;
     const parts: DOMPart[] = new Array(holes.length);
+    let currentNode: Node | null = fragment;
+    let currentPath: number[] = [];
 
-    if (holes.length > 0) {
-      let currentNode: Node | null = fragment;
-      let currentPath: number[] = [];
-
-      for (let i = 0, l = holes.length; i < l; i++) {
-        const hole = holes[i]!;
-        const nextNode = navigateNode(currentNode, currentPath, hole.path);
-        if (nextNode === null) {
-          throw DOMAdapterError.withNode(
-            currentNode,
-            'There is no node that the hole indicates. The template may have been modified.',
-          );
-        }
-        parts[i] = resolvePart(hole, nextNode);
-        currentNode = nextNode;
-        currentPath = hole.path;
+    for (let i = 0, l = holes.length; i < l; i++) {
+      const hole = holes[i]!;
+      const nextNode = navigateNode(currentNode, currentPath, hole.path);
+      if (nextNode === null) {
+        throw DOMAdapterError.withNode(
+          currentNode,
+          'There is no node that the hole indicates. The template may have been modified.',
+        );
       }
+      currentNode = nextNode;
+      currentPath = hole.path;
+      parts[i] = resolvePart(hole, currentNode);
     }
 
     if (
