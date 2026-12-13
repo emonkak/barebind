@@ -135,8 +135,7 @@ export class DOMTemplate {
   }
 
   render(): DOMBlock {
-    const document = this._template.ownerDocument;
-    const fragment = document.importNode(this._template.content, true);
+    const fragment = this._template.content.cloneNode(true) as DocumentFragment;
     const holes = this._holes;
     const parts: DOMPart[] = new Array(holes.length);
     let currentNode: Node | null = fragment;
@@ -165,7 +164,7 @@ export class DOMTemplate {
       // children, or when the first child is a hole (comment placeholder that
       // will be replaced) so ChildNodePart has a preceding node for block
       // insertion and replacement.
-      fragment.prepend(document.createComment(''));
+      fragment.prepend(fragment.ownerDocument.createComment(''));
     }
 
     return new DOMBlock(fragment, parts);
