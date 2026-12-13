@@ -131,26 +131,22 @@ function getChildHostNode(node: RenderNode): HostNode | null {
 
 function getSiblingHostNode(node: RenderNode): HostNode | null {
   const ownPart = node.part;
-  let current: RenderNode = node;
-  let parent: RenderRoot | RenderNode | null = node.parent;
+  let current: RenderNode | RenderRoot = node;
   // A null parent means either the node is detached or it is the root node.
-  while (parent !== null) {
+  while (current.parent !== null) {
+    const parent: RenderNode | RenderRoot = current.parent;
     const children = parent.children;
     for (let i = current.index + 1, l = children.length; i < l; i++) {
       const child = children[i]!;
       if (child.part !== ownPart) {
-        break;
+        return null;
       }
       const hostNode = getChildHostNode(child);
       if (hostNode !== null) {
         return hostNode;
       }
     }
-    if (parent.parent === null) {
-      break;
-    }
     current = parent;
-    parent = current.parent;
   }
   return null;
 }
