@@ -303,19 +303,19 @@ function isFirstRootNodeHole(hole: Hole): boolean {
 
 function navigateNode(
   sourceNode: Node,
-  oldPath: number[],
-  newPath: number[],
+  sourcePath: number[],
+  targetPath: number[],
 ): Node | null {
-  const oldLevel = oldPath.length;
-  const newLevel = newPath.length;
+  const sourceLevel = sourcePath.length;
+  const targetLevel = targetPath.length;
   let targetNode: Node | null = sourceNode;
 
   // Find the first level where paths differ.
   let prefixIndex = 0;
   while (
-    prefixIndex < oldLevel &&
-    prefixIndex < newLevel &&
-    oldPath[prefixIndex] === newPath[prefixIndex]
+    prefixIndex < sourceLevel &&
+    prefixIndex < targetLevel &&
+    sourcePath[prefixIndex] === targetPath[prefixIndex]
   ) {
     prefixIndex++;
   }
@@ -323,8 +323,8 @@ function navigateNode(
   // Go up from current node to the common ancestor.
   let pivotNode: Node | null = null;
   let pivotIndex: number = 0;
-  for (let i = oldLevel - 1; i >= prefixIndex; i--) {
-    pivotIndex = oldPath[i]!;
+  for (let i = sourceLevel - 1; i >= prefixIndex; i--) {
+    pivotIndex = sourcePath[i]!;
     pivotNode = targetNode;
     // SAFETY: The traversal always starts from the fragment root, and
     // currentPath is the path from a previous successful traversal, so
@@ -337,10 +337,10 @@ function navigateNode(
   // level.
   if (
     pivotNode !== null &&
-    prefixIndex < newLevel &&
-    pivotIndex < newPath[prefixIndex]!
+    prefixIndex < targetLevel &&
+    pivotIndex < targetPath[prefixIndex]!
   ) {
-    const targetIndex = newPath[prefixIndex]!;
+    const targetIndex = targetPath[prefixIndex]!;
     targetNode = pivotNode;
     for (let i = pivotIndex; i < targetIndex; i++) {
       if ((targetNode = targetNode.nextSibling) === null) {
@@ -351,11 +351,11 @@ function navigateNode(
   }
 
   // Descend from current node to the target.
-  for (let i = prefixIndex, l = newPath.length; i < l; i++) {
+  for (let i = prefixIndex, l = targetPath.length; i < l; i++) {
     if ((targetNode = targetNode.firstChild) === null) {
       return null;
     }
-    const targetIndex = newPath[i]!;
+    const targetIndex = targetPath[i]!;
     for (let j = 0; j < targetIndex; j++) {
       if ((targetNode = targetNode.nextSibling) === null) {
         return null;
