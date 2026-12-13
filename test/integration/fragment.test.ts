@@ -278,4 +278,40 @@ describe('Fragment', () => {
       '<div>D</div><div>A</div><div>B</div><div>E</div><div>C</div>',
     );
   });
+
+  it('inserts an element after an empty fragment at the end of a list', async () => {
+    const render = (items: string[]) => {
+      const children = items.map((item) =>
+        item.startsWith('E')
+          ? createFragment([]).withKey(item)
+          : html`<li>${item}</li>`.withKey(item),
+      );
+      return html`<ul><${children}>${'tail'}</ul>`;
+    };
+    await root.render(render(['A', 'B', 'E1'])).finished;
+    expect(container.innerHTML).toBe(
+      '<ul><li>A</li><li>B</li><!---->tail</ul>',
+    );
+    await root.render(render(['A', 'B', 'C', 'E1'])).finished;
+    expect(container.innerHTML).toBe(
+      '<ul><li>A</li><li>B</li><li>C</li><!---->tail</ul>',
+    );
+  });
+
+  it('inserts an element after consecutive empty fragments at the end of a list', async () => {
+    const render = (items: string[]) => {
+      const children = items.map((item) =>
+        item.startsWith('E')
+          ? createFragment([]).withKey(item)
+          : html`<li>${item}</li>`.withKey(item),
+      );
+      return html`<ul><${children}></ul>`;
+    };
+    await root.render(render(['A', 'B', 'E1', 'E2'])).finished;
+    expect(container.innerHTML).toBe('<ul><li>A</li><li>B</li><!----></ul>');
+    await root.render(render(['A', 'B', 'C', 'E1', 'E2'])).finished;
+    expect(container.innerHTML).toBe(
+      '<ul><li>A</li><li>B</li><li>C</li><!----></ul>',
+    );
+  });
 });
