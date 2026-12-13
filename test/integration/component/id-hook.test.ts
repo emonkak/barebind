@@ -1,4 +1,11 @@
-import { createComponent, DOMAdapter, DOMRoot, html, Runtime } from 'barebind';
+import {
+  createComponent,
+  createRoot,
+  DOMAdapter,
+  type DOMRoot,
+  html,
+  Runtime,
+} from 'barebind';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 describe('ID hook', () => {
@@ -9,7 +16,7 @@ describe('ID hook', () => {
   beforeEach(() => {
     runtime = new Runtime(new DOMAdapter());
     container = document.createElement('div');
-    root = new DOMRoot(runtime, container);
+    root = createRoot(runtime, container);
     document.body.appendChild(container);
   });
 

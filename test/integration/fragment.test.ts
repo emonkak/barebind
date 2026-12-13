@@ -1,4 +1,11 @@
-import { createFragment, DOMAdapter, DOMRoot, html, Runtime } from 'barebind';
+import {
+  createFragment,
+  createRoot,
+  DOMAdapter,
+  type DOMRoot,
+  html,
+  Runtime,
+} from 'barebind';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 describe('Fragment', () => {
@@ -9,7 +16,7 @@ describe('Fragment', () => {
   beforeEach(() => {
     runtime = new Runtime(new DOMAdapter());
     container = document.createElement('div');
-    root = new DOMRoot(runtime, container);
+    root = createRoot(runtime, container);
     document.body.appendChild(container);
   });
 

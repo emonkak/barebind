@@ -1,6 +1,7 @@
 import type {
   Dispatcher,
   HostContainer,
+  RenderNode,
   RenderRoot,
   UpdateHandle,
   UpdateOptions,
@@ -10,43 +11,52 @@ import { Lane } from '../core/lane.js';
 import { wrap } from '../core/vnode.js';
 import { ContainerPart } from './part.js';
 
-export class DOMRoot {
-  private readonly _dispatcher: Dispatcher;
-  private readonly _container: HostContainer;
-  private readonly _root: RenderRoot = {
-    type: this,
-    parent: null,
-    children: [],
-    level: 0,
-  };
-  private _version: number = 0;
+export class DOMRoot implements RenderRoot {
+  /** @internal */
+  readonly _dispatcher: Dispatcher;
+  /** @internal */
+  readonly _container: HostContainer;
+  /** @internal */
+  _children: RenderNode[] = [];
+  /** @internal */
+  _version: number = 0;
 
   constructor(dispatcher: Dispatcher, container: HostContainer) {
     this._dispatcher = dispatcher;
     this._container = container;
   }
 
+  get type(): object {
+    return this;
+  }
+
+  get parent(): null {
+    return null;
+  }
+
+  get children(): RenderNode[] {
+    return this._children;
+  }
+
+  get level(): number {
+    return 0;
+  }
+
   render(value: unknown, options?: UpdateOptions): UpdateHandle {
     return this._dispatcher.schedule(
       {
-        scope: this._root,
+        scope: this,
         pendingLanes: Lane.AllLanes,
         prepare: (dispatcher) => {
           const element = wrap(value);
-          const oldChild = this._root.children[0];
+          const oldChild = this._children[0];
           if (oldChild !== undefined) {
-            const newChild = dispatcher.diff(
-              oldChild,
-              element,
-              null,
-              0,
-              this._root,
-            );
+            const newChild = dispatcher.diff(oldChild, element, null, 0, this);
             const version = ++this._version;
             return () => {
               if (this._version === version) {
                 patch(oldChild, newChild);
-                this._root.children = [newChild];
+                this._children = [newChild];
               }
             };
           } else {
@@ -54,14 +64,14 @@ export class DOMRoot {
               element,
               null,
               0,
-              this._root,
+              this,
               new ContainerPart(this._container),
             );
             const version = ++this._version;
             return () => {
               if (this._version === version) {
                 mount(newChild);
-                this._root.children = [newChild];
+                this._children = [newChild];
               }
             };
           }
@@ -74,16 +84,16 @@ export class DOMRoot {
   unmount(options?: UpdateOptions): UpdateHandle {
     return this._dispatcher.schedule(
       {
-        scope: this._root,
+        scope: this,
         pendingLanes: Lane.AllLanes,
         prepare: () => {
-          const child = this._root.children[0];
+          const child = this._children[0];
           const version = ++this._version;
           return child !== undefined
             ? () => {
                 if (this._version === version) {
                   unmount(child);
-                  this._root.children = [];
+                  this._children = [];
                 }
               }
             : noop;
@@ -92,4 +102,11 @@ export class DOMRoot {
       options,
     );
   }
+}
+
+export function createRoot(
+  dispatcher: Dispatcher,
+  container: HostContainer,
+): DOMRoot {
+  return new DOMRoot(dispatcher, container);
 }

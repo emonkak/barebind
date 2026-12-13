@@ -1,4 +1,4 @@
-import { DOMAdapter, DOMRoot, html, Runtime } from 'barebind';
+import { createRoot, DOMAdapter, DOMRoot, html, Runtime } from 'barebind';
 import { UpdateProfiler, type UserTimingInterface } from 'barebind/middlewares';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -16,7 +16,7 @@ describe('UpdateProfiler addon', () => {
     runtime = new Runtime(new DOMAdapter());
     runtime.use(new UpdateProfiler(userTiming));
     container = document.createElement('div');
-    root = new DOMRoot(runtime, container);
+    root = createRoot(runtime, container);
     document.body.appendChild(container);
   });
 

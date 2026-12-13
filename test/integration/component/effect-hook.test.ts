@@ -1,7 +1,8 @@
 import {
   createComponent,
+  createRoot,
   DOMAdapter,
-  DOMRoot,
+  type DOMRoot,
   html,
   Runtime,
   step,
@@ -16,7 +17,7 @@ describe('Effect hook', () => {
   beforeEach(() => {
     runtime = new Runtime(new DOMAdapter());
     container = document.createElement('div');
-    root = new DOMRoot(runtime, container);
+    root = createRoot(runtime, container);
     document.body.appendChild(container);
   });
 

@@ -1,5 +1,6 @@
 import {
   createComponent,
+  createRoot,
   DOMAdapter,
   DOMRoot,
   html,
@@ -17,7 +18,7 @@ describe('Component', () => {
   beforeEach(() => {
     runtime = new Runtime(new DOMAdapter());
     container = document.createElement('div');
-    root = new DOMRoot(runtime, container);
+    root = createRoot(runtime, container);
     document.body.appendChild(container);
   });
 

@@ -1,4 +1,10 @@
-import { createComponent, DOMAdapter, DOMRoot, html, Runtime } from 'barebind';
+import {
+  createComponent,
+  createRoot,
+  DOMAdapter,
+  html,
+  Runtime,
+} from 'barebind';
 
 interface CountProps {
   initialCount: number;
@@ -22,5 +28,5 @@ const Counter = createComponent(function Counter({ initialCount }: CountProps) {
 });
 
 const runtime = new Runtime(new DOMAdapter());
-const root = new DOMRoot(runtime, document.body);
+const root = createRoot(runtime, document.body);
 root.render(Counter({ initialCount: 0 }));

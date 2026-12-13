@@ -1,7 +1,8 @@
 import {
   type Commit,
+  createRoot,
   DOMAdapter,
-  DOMRoot,
+  type DOMRoot,
   html,
   Runtime,
   type Update,
@@ -17,7 +18,7 @@ describe('Middleware', () => {
   beforeEach(() => {
     runtime = new Runtime(new DOMAdapter());
     container = document.createElement('div');
-    root = new DOMRoot(runtime, container);
+    root = createRoot(runtime, container);
     document.body.appendChild(container);
   });
 

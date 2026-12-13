@@ -12,7 +12,14 @@ Barebind is a reactive UI library built on tagged templates. Think React-like co
 ## Quick Start
 
 ```ts
-import { DOMAdapter, DOMRoot, Runtime, createComponent, html } from 'barebind';
+import {
+  createComponent,
+  createRoot,
+  DOMAdapter,
+  DOMRoot,
+  html,
+  Runtime,
+} from 'barebind';
 
 const Counter = createComponent(function Counter({ initialCount }) {
   const [count, setCount] = this.useState(initialCount);
@@ -26,6 +33,6 @@ const Counter = createComponent(function Counter({ initialCount }) {
 });
 
 const runtime = new Runtime(new DOMAdapter());
-const root = new DOMRoot(runtime, document.body);
+const root = createRoot(runtime, document.body);
 root.render(Counter({ initialCount: 100 }));
 ```

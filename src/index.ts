@@ -39,4 +39,4 @@ export {
 } from './core/vnode.js';
 export { DOMAdapter } from './dom/adapter.js';
 export { DOMAdapterError } from './dom/error.js';
-export { DOMRoot } from './dom/root.js';
+export { createRoot, DOMRoot } from './dom/root.js';

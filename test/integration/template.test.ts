@@ -1,4 +1,13 @@
-import { DOMAdapter, DOMRoot, html, math, Runtime, svg, text } from 'barebind';
+import {
+  createRoot,
+  DOMAdapter,
+  type DOMRoot,
+  html,
+  math,
+  Runtime,
+  svg,
+  text,
+} from 'barebind';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 describe('Template', () => {
@@ -9,7 +18,7 @@ describe('Template', () => {
   beforeEach(() => {
     runtime = new Runtime(new DOMAdapter());
     container = document.createElement('div');
-    root = new DOMRoot(runtime, container);
+    root = createRoot(runtime, container);
     document.body.appendChild(container);
   });
 

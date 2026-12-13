@@ -1,7 +1,8 @@
 import {
   createComponent,
+  createRoot,
   DOMAdapter,
-  DOMRoot,
+  type DOMRoot,
   html,
   RenderError,
   Runtime,
@@ -18,7 +19,7 @@ describe('Dependency injection', () => {
   beforeEach(() => {
     runtime = new Runtime(new DOMAdapter());
     container = document.createElement('div');
-    root = new DOMRoot(runtime, container);
+    root = createRoot(runtime, container);
     document.body.appendChild(container);
   });
 

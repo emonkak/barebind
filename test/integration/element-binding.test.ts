@@ -1,4 +1,4 @@
-import { DOMAdapter, DOMRoot, html, Runtime } from 'barebind';
+import { createRoot, DOMAdapter, type DOMRoot, html, Runtime } from 'barebind';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 describe('Element binding', () => {
@@ -9,7 +9,7 @@ describe('Element binding', () => {
   beforeEach(() => {
     runtime = new Runtime(new DOMAdapter());
     container = document.createElement('div');
-    root = new DOMRoot(runtime, container);
+    root = createRoot(runtime, container);
     document.body.appendChild(container);
   });
 

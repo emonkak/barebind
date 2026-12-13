@@ -1,5 +1,6 @@
 import {
   createComponent,
+  createRoot,
   DOMAdapter,
   DOMRoot,
   html,
@@ -26,7 +27,7 @@ describe('UpdateLogger addon', () => {
     runtime = new Runtime(new DOMAdapter());
     runtime.use(new UpdateLogger(logger));
     container = document.createElement('div');
-    root = new DOMRoot(runtime, container);
+    root = createRoot(runtime, container);
     document.body.appendChild(container);
   });
 
