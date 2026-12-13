@@ -171,7 +171,7 @@ export class DOMTemplate {
   }
 }
 
-function advanceCursor(cursor: Cursor): Node | null {
+function advanceNode(cursor: Cursor): Node | null {
   let currentNode: Node | null = cursor.node;
   let nextNode: Node | null;
   if ((nextNode = currentNode.firstChild) !== null) {
@@ -183,7 +183,7 @@ function advanceCursor(cursor: Cursor): Node | null {
       }
       cursor.path.pop();
     }
-    incrementCursor(cursor);
+    cursor.path[cursor.path.length - 1]!++;
   }
   cursor.node = nextNode;
   return nextNode;
@@ -281,16 +281,16 @@ function createMarker(token: string): string {
   return `?$${token}`;
 }
 
-function decrementCursor(cursor: Cursor): void {
+function discardNode(cursor: Cursor): Node | null {
+  const currentNode: Node | null = cursor.node;
   cursor.path[cursor.path.length - 1]!--;
+  const nextNode: Node | null = advanceNode(cursor);
+  (currentNode as ChildNode).remove();
+  return nextNode;
 }
 
 function extractAttributeName(s: string): string | undefined {
   return s.match(ATTRIBUTE_NAME_PATTERN)?.[0];
-}
-
-function incrementCursor(cursor: Cursor): void {
-  cursor.path[cursor.path.length - 1]!++;
 }
 
 function isFirstRootNodeHole(hole: Hole): boolean {
@@ -374,7 +374,7 @@ function parseTemplate(
 ): DOMTemplate {
   const cursor = createCursor(template.content);
   const holes: Hole[] = [];
-  let currentNode = advanceCursor(cursor);
+  let currentNode = advanceNode(cursor);
 
   while (currentNode !== null) {
     switch (currentNode.nodeType) {
@@ -410,21 +410,18 @@ function parseTemplate(
             const prefixNode = currentNode;
             currentNode = (currentNode as Text).splitText(0);
             (prefixNode as Text).data = prefixComponent;
-            advanceCursor(cursor);
+            advanceNode(cursor);
           }
           holes.push({
             type: HoleType.Text,
             path: cursor.path.slice(),
           });
           currentNode = (currentNode as Text).splitText(0);
-          advanceCursor(cursor);
+          advanceNode(cursor);
         }
 
         if (suffixComponent === '') {
-          decrementCursor(cursor);
-          const lookaheadNode = advanceCursor(cursor);
-          (currentNode as Text).remove();
-          currentNode = lookaheadNode;
+          currentNode = discardNode(cursor);
           continue;
         }
 
@@ -452,7 +449,7 @@ function parseTemplate(
         }
         break;
     }
-    currentNode = advanceCursor(cursor);
+    currentNode = advanceNode(cursor);
   }
 
   if (holes.length !== values.length) {
