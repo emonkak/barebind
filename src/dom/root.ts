@@ -33,10 +33,10 @@ export class DOMRoot {
         pendingLanes: Lane.AllLanes,
         prepare: (dispatcher) => {
           const element = wrap(value);
-          const oldRoot = this._root.children[0];
-          if (oldRoot !== undefined) {
-            const newRoot = dispatcher.diff(
-              oldRoot,
+          const oldChild = this._root.children[0];
+          if (oldChild !== undefined) {
+            const newChild = dispatcher.diff(
+              oldChild,
               element,
               null,
               0,
@@ -45,12 +45,12 @@ export class DOMRoot {
             const version = ++this._version;
             return () => {
               if (this._version === version) {
-                patch(oldRoot, newRoot);
-                this._root.children = [newRoot];
+                patch(oldChild, newChild);
+                this._root.children = [newChild];
               }
             };
           } else {
-            const newRoot = dispatcher.build(
+            const newChild = dispatcher.build(
               element,
               null,
               0,
@@ -60,8 +60,8 @@ export class DOMRoot {
             const version = ++this._version;
             return () => {
               if (this._version === version) {
-                mount(newRoot);
-                this._root.children = [newRoot];
+                mount(newChild);
+                this._root.children = [newChild];
               }
             };
           }
@@ -77,12 +77,12 @@ export class DOMRoot {
         scope: this._root,
         pendingLanes: Lane.AllLanes,
         prepare: () => {
-          const root = this._root.children[0];
+          const child = this._root.children[0];
           const version = ++this._version;
-          return root !== undefined
+          return child !== undefined
             ? () => {
                 if (this._version === version) {
-                  unmount(root);
+                  unmount(child);
                   this._root.children = [];
                 }
               }
