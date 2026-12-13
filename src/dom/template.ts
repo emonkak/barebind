@@ -1,5 +1,10 @@
 import type { TemplateMode } from '../core/abstractions.js';
 import { DOMBlock } from './block.js';
+import {
+  NODE_TYPE_COMMENT,
+  NODE_TYPE_ELEMENT,
+  NODE_TYPE_TEXT,
+} from './constants.js';
 import { DOMAdapterError } from './error.js';
 import {
   AttributePart,
@@ -93,6 +98,12 @@ namespace Hole {
     path: number[];
   }
 }
+
+type NodeTypeMap = {
+  [Node.ELEMENT_NODE]: Element;
+  [Node.TEXT_NODE]: Text;
+  [Node.COMMENT_NODE]: Comment;
+};
 
 export class DOMTemplate {
   private readonly _template: HTMLTemplateElement;
@@ -293,6 +304,18 @@ function discardNode(cursor: Cursor): Node | null {
   return nextNode;
 }
 
+function ensureNodeType<K extends keyof NodeTypeMap>(
+  node: Node,
+  expectedType: K,
+): asserts node is NodeTypeMap[K] {
+  if (node.nodeType !== expectedType) {
+    throw DOMAdapterError.withNode(
+      node,
+      `Expected node of type ${expectedType}, but received ${node.nodeType}.`,
+    );
+  }
+}
+
 function extractAttributeName(s: string): string | undefined {
   return s.match(ATTRIBUTE_NAME_PATTERN)?.[0];
 }
@@ -382,7 +405,7 @@ function parseTemplate(
 
   while (currentNode !== null) {
     switch (currentNode.nodeType) {
-      case Node.ELEMENT_NODE:
+      case NODE_TYPE_ELEMENT:
         DEBUG: {
           if ((currentNode as Element).localName.includes(marker)) {
             throw DOMAdapterError.withNode(
@@ -401,7 +424,7 @@ function parseTemplate(
           );
         }
         break;
-      case Node.TEXT_NODE: {
+      case NODE_TYPE_TEXT: {
         const components = (currentNode as Text).data
           .split(marker)
           .map(stripWhitespaces);
@@ -432,7 +455,7 @@ function parseTemplate(
         (currentNode as Text).data = suffixComponent;
         break;
       }
-      case Node.COMMENT_NODE:
+      case NODE_TYPE_COMMENT:
         if (
           stripTrailingSlash((currentNode as Comment).data).trim() === marker
         ) {
@@ -469,26 +492,33 @@ function parseTemplate(
 function resolvePart(hole: Hole, node: Node): DOMPart {
   switch (hole.type) {
     case HoleType.Attribute:
+      ensureNodeType(node, NODE_TYPE_ELEMENT);
       switch (hole.name.toLowerCase()) {
         case 'class':
-          return new ClassPart(node as Element, hole.name);
+          return new ClassPart(node, hole.name);
         case 'style':
-          return new StylePart(node as Element, hole.name);
+          return new StylePart(node, hole.name);
         default:
-          return new AttributePart(node as Element, hole.name);
+          return new AttributePart(node, hole.name);
       }
     case HoleType.Event:
-      return new EventPart(node as Element, hole.name);
+      ensureNodeType(node, NODE_TYPE_ELEMENT);
+      return new EventPart(node, hole.name);
     case HoleType.ChildNode:
-      return new ChildNodePart(node as Comment);
+      ensureNodeType(node, NODE_TYPE_COMMENT);
+      return new ChildNodePart(node);
     case HoleType.Element:
-      return new ElementPart(node as Element);
+      ensureNodeType(node, NODE_TYPE_ELEMENT);
+      return new ElementPart(node);
     case HoleType.Live:
-      return new LivePart(node as Element, hole.name);
+      ensureNodeType(node, NODE_TYPE_ELEMENT);
+      return new LivePart(node, hole.name);
     case HoleType.Property:
-      return new PropertyPart(node as Element, hole.name);
+      ensureNodeType(node, NODE_TYPE_ELEMENT);
+      return new PropertyPart(node, hole.name);
     case HoleType.Text:
-      return new CharacterDataPart(node as Text);
+      ensureNodeType(node, NODE_TYPE_TEXT);
+      return new CharacterDataPart(node);
   }
 }
 

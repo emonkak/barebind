@@ -1,3 +1,11 @@
+import {
+  NODE_TYPE_ATTRIBUTE,
+  NODE_TYPE_COMMENT,
+  NODE_TYPE_ELEMENT,
+  NODE_TYPE_PROCESSING_INSTRUCTION,
+  NODE_TYPE_TEXT,
+} from './constants.js';
+
 const CARET_CHAR = '^';
 const SPACE_CHAR = ' ';
 
@@ -12,7 +20,7 @@ export function generateNodeFrame(node: Node): string {
   let leadingLines: string[] = [];
   let trailingLines: string[] = [];
   let currentNode: Node | null =
-    node.nodeType === Node.ATTRIBUTE_NODE ? (node as Attr).ownerElement! : node;
+    node.nodeType === NODE_TYPE_ATTRIBUTE ? (node as Attr).ownerElement! : node;
   let complexity = 0;
   let level = 0;
 
@@ -37,7 +45,7 @@ export function generateNodeFrame(node: Node): string {
 
     currentNode = currentNode.parentNode;
 
-    if (currentNode === null || currentNode.nodeType !== Node.ELEMENT_NODE) {
+    if (currentNode === null || currentNode.nodeType !== NODE_TYPE_ELEMENT) {
       break;
     }
 
@@ -102,16 +110,16 @@ function annotateElement(element: Element): string[] {
 
 function annotateNode(node: Node): string[] {
   switch (node.nodeType) {
-    case Node.ELEMENT_NODE:
+    case NODE_TYPE_ELEMENT:
       return annotateElement(node as Element);
-    case Node.ATTRIBUTE_NODE:
+    case NODE_TYPE_ATTRIBUTE:
       return annotateAttribute(node as Attr);
-    case Node.TEXT_NODE: {
+    case NODE_TYPE_TEXT: {
       const line = serializeNode(node);
       return [`"${line}"`, CARET_CHAR.repeat(line.length + 2)];
     }
-    case Node.PROCESSING_INSTRUCTION_NODE:
-    case Node.COMMENT_NODE: {
+    case NODE_TYPE_PROCESSING_INSTRUCTION:
+    case NODE_TYPE_COMMENT: {
       const line = serializeNode(node);
       return [line, CARET_CHAR.repeat(line.length)];
     }
@@ -130,14 +138,14 @@ function annotateNode(node: Node): string[] {
 function getComplexity(node: Node): number {
   let complexity = 0;
   switch (node.nodeType) {
-    case Node.ELEMENT_NODE:
+    case NODE_TYPE_ELEMENT:
       complexity +=
         1 +
         (node as Element).classList.length +
         (node as Element).attributes.length;
       break;
-    case Node.TEXT_NODE:
-    case Node.COMMENT_NODE:
+    case NODE_TYPE_TEXT:
+    case NODE_TYPE_COMMENT:
       if ((node as CharacterData).data.trim() !== '') {
         complexity++;
       }
@@ -164,7 +172,7 @@ function prettyPrintNode(
   const indentString = INDENT_STRING.repeat(level);
 
   switch (node.nodeType) {
-    case Node.ELEMENT_NODE:
+    case NODE_TYPE_ELEMENT:
       lines.push(indentString + toOpenTag(node as Element));
 
       if (isVoidElement(node as Element)) {
@@ -179,7 +187,7 @@ function prettyPrintNode(
         lines[0] += toCloseTag(node as Element);
       }
       break;
-    case Node.TEXT_NODE:
+    case NODE_TYPE_TEXT:
       lines.push(`${indentString}"${serializeNode(node)}"`);
       break;
     default:

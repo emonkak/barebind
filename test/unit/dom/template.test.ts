@@ -139,6 +139,22 @@ describe('DOMTemplate', () => {
       }).toThrow('There is no node that the hole indicates.');
     });
 
+    it('throws when a hole path points to a different node', () => {
+      const element = document.createElement('template');
+      element.innerHTML = '<!---->';
+      const template = new DOMTemplate(element, [
+        {
+          type: 2, // HOLE_TYPE_ELEMENT
+          path: [0],
+        },
+      ]);
+      expect(() => {
+        template.render();
+      }).toThrow(
+        `Expected node of type ${Node.ELEMENT_NODE}, but received ${Node.COMMENT_NODE}.`,
+      );
+    });
+
     it('throws when a sibling at the same level is missing', () => {
       const element = document.createElement('template');
       element.innerHTML = '<div><span></span></div>';
