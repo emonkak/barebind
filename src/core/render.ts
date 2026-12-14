@@ -56,11 +56,11 @@ export function reconcileChildren(
     if (oldHead > oldTail) {
       while (newHead <= newTail) {
         const newChild = dispatcher.build(
+          newParent.part.splitPart(),
           newElements[newHead]!,
           provider,
           newHead,
           newParent,
-          newParent.part.splitPart(),
         );
         newMutations.push({
           type: MutationType.Insert,
@@ -195,11 +195,11 @@ export function reconcileChildren(
           oldChildren[oldIndex] = undefined;
         } else {
           const newChild = dispatcher.build(
+            newParent.part.splitPart(),
             newElements[newTail]!,
             provider,
             newTail,
             newParent,
-            newParent.part.splitPart(),
           );
           newMutations.push({
             type: MutationType.Insert,

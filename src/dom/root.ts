@@ -61,11 +61,11 @@ export class DOMRoot implements RenderRoot {
             };
           } else {
             const newChild = dispatcher.build(
+              new ContainerPart(this._container),
               element,
               null,
               0,
               this,
-              new ContainerPart(this._container),
             );
             const version = ++this._version;
             return () => {

@@ -61,11 +61,11 @@ export interface Dispatcher {
   readonly renderLanes: Lanes;
   readonly txId: number;
   build(
+    part: Part,
     element: VElement,
     provider: Provider | null,
     index: number,
     parent: RenderRoot | RenderNode,
-    part: Part,
   ): RenderNode;
   diff(
     oldNode: RenderNode,

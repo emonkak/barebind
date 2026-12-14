@@ -68,11 +68,11 @@ export class Runtime implements Dispatcher {
   }
 
   build(
+    part: Part,
     element: VElement,
     provider: Provider | null,
     index: number,
     parent: RenderRoot | RenderNode,
-    part: Part,
     alternate: RenderNode | null = null,
   ): RenderNode {
     const level = parent.level + 1;
@@ -108,11 +108,11 @@ export class Runtime implements Dispatcher {
       };
       for (let i = 0, l = element.children.length; i < l; i++) {
         node.children[i] = this.build(
+          part.splitPart(),
           element.children[i]!,
           provider,
           i,
           node,
-          part.splitPart(),
         );
       }
       return node;
@@ -139,11 +139,11 @@ export class Runtime implements Dispatcher {
       };
       const result = renderComponent(node, this);
       node.children[0] = this.build(
+        part,
         result.element,
         result.provider,
         0,
         node,
-        part,
       );
       return node;
     } else {
@@ -166,11 +166,11 @@ export class Runtime implements Dispatcher {
       };
       for (let i = 0, l = element.children.length; i < l; i++) {
         node.children[i] = this.build(
+          block.parts[i]!,
           element.children[i]!,
           provider,
           i,
           node,
-          block.parts[i]!,
         );
       }
       return node;
@@ -196,11 +196,11 @@ export class Runtime implements Dispatcher {
             alternate,
           )
         : this.build(
+            oldNode.part,
             newElement,
             provider,
             index,
             parent,
-            oldNode.part,
             alternate,
           );
     }
