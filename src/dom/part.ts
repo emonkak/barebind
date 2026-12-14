@@ -84,6 +84,34 @@ export class AttributePart extends DOMPart<Element> {
   }
 }
 
+export class CharacterDataPart extends DOMPart<CharacterData> {
+  override commitMount(value: unknown): void {
+    this._node.data = toStringOrEmpty(value);
+  }
+
+  override commitUpdate(oldValue: unknown, newValue: unknown): void {
+    if (!is(oldValue, newValue)) {
+      this.commitMount(newValue);
+    }
+  }
+}
+
+export class ChildNodePart extends CharacterDataPart {
+  override mountBlock(block: Block, afterNode: HostNode | null): void {
+    block.mountBefore(afterNode ?? this._node);
+  }
+
+  override moveBlock(block: Block, afterNode: HostNode | null): void {
+    block.moveBefore(afterNode ?? this._node);
+  }
+
+  override unmountBlock(block: Block, cascade: boolean): void {
+    if (!cascade) {
+      block.unmount();
+    }
+  }
+}
+
 export class ClassPart extends AttributePart {
   override commitMount(value: unknown): void {
     updateClass(this._node.classList, {}, normalizeClass(value));
@@ -103,6 +131,53 @@ export class ClassPart extends AttributePart {
     if (!cascade) {
       updateClass(this._node.classList, normalizeClass(value), {});
     }
+  }
+}
+
+export class ContainerPart extends DOMPart<HostContainer> {
+  override mountBlock(block: Block, afterNode: HostNode | null): void {
+    block.mountInto(this._node, afterNode);
+  }
+
+  override moveBlock(block: Block, afterNode: HostNode | null): void {
+    block.moveInto(this._node, afterNode);
+  }
+
+  override unmountBlock(block: Block, _cascade: boolean): void {
+    block.unmount();
+  }
+}
+
+export class ElementPart extends DOMPart<Element> {
+  private _cleanup: (() => void) | undefined;
+
+  override splitPart(): DOMPart<Element> {
+    return new ElementPart(this._node);
+  }
+
+  override commitMount(value: unknown): void {
+    if (value != null) {
+      if (typeof value !== 'function') {
+        throw DOMAdapterError.withNode(
+          this._node,
+          'Element values must be a function, null or undefined.',
+        );
+      }
+      this._cleanup = value(this._node);
+    }
+  }
+
+  override commitUpdate(oldValue: unknown, newValue: unknown): void {
+    if (oldValue !== newValue) {
+      this._cleanup?.();
+      this._cleanup = undefined;
+      this.commitMount(newValue);
+    }
+  }
+
+  override commitUnmount(_value: unknown, _cascade: boolean): void {
+    this._cleanup?.();
+    this._cleanup = undefined;
   }
 }
 
@@ -184,81 +259,6 @@ export class LivePart extends AttributePart {
 export class PropertyPart extends AttributePart {
   override commitMount(value: unknown): void {
     (this._node as any)[this._name] = value;
-  }
-}
-
-export class CharacterDataPart extends DOMPart<CharacterData> {
-  override commitMount(value: unknown): void {
-    this._node.data = toStringOrEmpty(value);
-  }
-
-  override commitUpdate(oldValue: unknown, newValue: unknown): void {
-    if (!is(oldValue, newValue)) {
-      this.commitMount(newValue);
-    }
-  }
-}
-
-export class ChildNodePart extends CharacterDataPart {
-  override mountBlock(block: Block, afterNode: HostNode | null): void {
-    block.mountBefore(afterNode ?? this._node);
-  }
-
-  override moveBlock(block: Block, afterNode: HostNode | null): void {
-    block.moveBefore(afterNode ?? this._node);
-  }
-
-  override unmountBlock(block: Block, cascade: boolean): void {
-    if (!cascade) {
-      block.unmount();
-    }
-  }
-}
-
-export class ContainerPart extends DOMPart<HostContainer> {
-  override mountBlock(block: Block, afterNode: HostNode | null): void {
-    block.mountInto(this._node, afterNode);
-  }
-
-  override moveBlock(block: Block, afterNode: HostNode | null): void {
-    block.moveInto(this._node, afterNode);
-  }
-
-  override unmountBlock(block: Block, _cascade: boolean): void {
-    block.unmount();
-  }
-}
-
-export class ElementPart extends DOMPart<Element> {
-  private _cleanup: (() => void) | undefined;
-
-  override splitPart(): DOMPart<Element> {
-    return new ElementPart(this._node);
-  }
-
-  override commitMount(value: unknown): void {
-    if (value != null) {
-      if (typeof value !== 'function') {
-        throw DOMAdapterError.withNode(
-          this._node,
-          'Element values must be a function, null or undefined.',
-        );
-      }
-      this._cleanup = value(this._node);
-    }
-  }
-
-  override commitUpdate(oldValue: unknown, newValue: unknown): void {
-    if (oldValue !== newValue) {
-      this._cleanup?.();
-      this._cleanup = undefined;
-      this.commitMount(newValue);
-    }
-  }
-
-  override commitUnmount(_value: unknown, _cascade: boolean): void {
-    this._cleanup?.();
-    this._cleanup = undefined;
   }
 }
 
