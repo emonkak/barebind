@@ -158,7 +158,7 @@ export class DOMTemplate {
       if (nextNode === null) {
         throw DOMAdapterError.withNode(
           currentNode,
-          'There is no node that the hole indicates. The template may have been modified.',
+          'There is no node indicated by the hole, possibly because the template has been modified.',
         );
       }
       currentNode = nextNode;

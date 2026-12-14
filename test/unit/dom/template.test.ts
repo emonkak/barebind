@@ -136,7 +136,7 @@ describe('DOMTemplate', () => {
       ]);
       expect(() => {
         template.render();
-      }).toThrow('There is no node that the hole indicates.');
+      }).toThrow('There is no node indicated by the hole,');
     });
 
     it('throws when a hole path points to a different node', () => {
@@ -170,7 +170,7 @@ describe('DOMTemplate', () => {
       ]);
       expect(() => {
         template.render();
-      }).toThrow('There is no node that the hole indicates.');
+      }).toThrow('There is no node indicated by the hole,');
     });
 
     it('throws when a sibling is missing during descent', () => {
@@ -184,7 +184,7 @@ describe('DOMTemplate', () => {
       ]);
       expect(() => {
         template.render();
-      }).toThrow('There is no node that the hole indicates.');
+      }).toThrow('There is no node indicated by the hole,');
     });
   });
 });
