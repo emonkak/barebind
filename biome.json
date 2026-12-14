@@ -29,6 +29,12 @@
         "noConstEnum": "off",
         "noEmptyInterface": "off",
         "noExplicitAny": "off",
+        "noImportCycles": {
+          "level": "on",
+          "options": {
+            "ignoreTypes": false
+          }
+        },
         "noTemplateCurlyInString": "off"
       }
     }
