@@ -1,4 +1,9 @@
-import type { Block, HostContainer, Part } from '../core/abstractions.js';
+import type {
+  Block,
+  HostContainer,
+  HostNode,
+  Part,
+} from '../core/abstractions.js';
 import {
   hasOwn,
   is,
@@ -33,7 +38,7 @@ export abstract class DOMPart<TNode extends Node = Node> implements Part {
     return this;
   }
 
-  mountBlock(_block: Block, _afterNode: ChildNode | null): void {
+  mountBlock(_block: Block, _afterNode: HostNode | null): void {
     DEBUG: {
       console.warn(
         'Template blocks can only be mounted as child nodes. ' +
@@ -43,7 +48,7 @@ export abstract class DOMPart<TNode extends Node = Node> implements Part {
     }
   }
 
-  moveBlock(_block: Block, _afterNode: ChildNode | null): void {}
+  moveBlock(_block: Block, _afterNode: HostNode | null): void {}
 
   unmountBlock(_block: Block, _cascade: boolean): void {}
 
@@ -195,11 +200,11 @@ export class CharacterDataPart extends DOMPart<CharacterData> {
 }
 
 export class ChildNodePart extends CharacterDataPart {
-  override mountBlock(block: Block, afterNode: ChildNode | null): void {
+  override mountBlock(block: Block, afterNode: HostNode | null): void {
     block.mountBefore(afterNode ?? this._node);
   }
 
-  override moveBlock(block: Block, afterNode: ChildNode | null): void {
+  override moveBlock(block: Block, afterNode: HostNode | null): void {
     block.moveBefore(afterNode ?? this._node);
   }
 
@@ -211,11 +216,11 @@ export class ChildNodePart extends CharacterDataPart {
 }
 
 export class ContainerPart extends DOMPart<HostContainer> {
-  override mountBlock(block: Block, afterNode: ChildNode | null): void {
+  override mountBlock(block: Block, afterNode: HostNode | null): void {
     block.mountInto(this._node, afterNode);
   }
 
-  override moveBlock(block: Block, afterNode: ChildNode | null): void {
+  override moveBlock(block: Block, afterNode: HostNode | null): void {
     block.moveInto(this._node, afterNode);
   }
 

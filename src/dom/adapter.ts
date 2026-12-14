@@ -38,8 +38,13 @@ export class DOMAdapter implements HostAdapter {
   renderPortal(element: VPortal): DOMBlock {
     const fragment = this._document.createDocumentFragment();
     const part = new ContainerPart(element.type);
-    fragment.appendChild(this._document.createComment(''));
-    return new DOMBlock(fragment, [part]);
+    const markerNode = this._document.createComment('');
+    fragment.appendChild(markerNode);
+    return new DOMBlock(
+      fragment,
+      { startNode: markerNode, endNode: markerNode },
+      [part],
+    );
   }
 
   renderTemplate(element: VTemplate): DOMBlock {

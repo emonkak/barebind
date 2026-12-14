@@ -118,7 +118,7 @@ function applyPatch(
 
 function getChildHostNode(node: RenderNode): HostNode | null {
   if (typeof node.type === 'object') {
-    return node.state.hostNodes[0]!;
+    return node.state.chunk.startNode;
   }
   for (const child of node.children) {
     const hostNode = getChildHostNode(child);

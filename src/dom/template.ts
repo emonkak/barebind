@@ -159,15 +159,19 @@ export class DOMTemplate {
       fragment.childNodes.length === 0 ||
       (holes.length > 0 && isFirstRootNodeHole(holes[0]!))
     ) {
-      // DOMBlock requires its `staticNodes` to be non-empty. Insert a
-      // placeholder comment as a static anchor when the template has no
+      // DOMBlock requires its `childNodes` to be non-empty. Insert
+      // a placeholder comment as a static anchor when the template has no
       // children, or when the first child is a hole (comment placeholder that
       // will be replaced) so ChildNodePart has a preceding node for block
       // insertion and replacement.
       fragment.prepend(fragment.ownerDocument.createComment(''));
     }
 
-    return new DOMBlock(fragment, parts);
+    return new DOMBlock(
+      fragment,
+      { startNode: fragment.firstChild!, endNode: fragment.lastChild! },
+      parts,
+    );
   }
 }
 

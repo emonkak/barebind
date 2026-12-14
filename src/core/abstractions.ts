@@ -21,8 +21,8 @@ export interface Bindable {
 }
 
 export interface Block {
+  readonly chunk: TemplateChunk;
   readonly parts: readonly Part[];
-  readonly hostNodes: readonly HostNode[];
   mountBefore(afterNode: HostNode): void;
   mountInto(container: HostContainer, afterNode: HostNode | null): void;
   moveBefore(afterNode: HostNode): void;
@@ -93,7 +93,7 @@ export interface HostAdapter {
 
 export type HostContainer = DocumentFragment | Element;
 
-export type HostNode = unknown;
+export type HostNode = ChildNode;
 
 export type Lanes = number;
 
@@ -194,6 +194,11 @@ export interface RenderRoot {
 }
 
 export type Scope = RenderRoot | RenderNode.ComponentNode;
+
+export interface TemplateChunk {
+  startNode: HostNode;
+  endNode: HostNode;
+}
 
 export type TemplateMode = 'html' | 'math' | 'svg' | 'textarea';
 
