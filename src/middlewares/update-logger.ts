@@ -1,12 +1,11 @@
 import type {
   Commit,
   Dispatcher,
-  Lanes,
   Middleware,
   Update,
 } from '../core/abstractions.js';
 import { captureOwnerStack, nameOf } from '../core/debug.js';
-import { getPriorityFromLanes, Lane } from '../core/lane.js';
+import { inspectLanes } from '../core/lane.js';
 
 const RED_STYLE = 'color: light-dark(#b3261e, #e46962)';
 const BLUE_STYLE = 'color: light-dark(#0b57d0, #4c8df6)';
@@ -72,24 +71,23 @@ function emitLog(
 ): void {
   const status = renderDuration >= 0 ? 'COMPLETED' : 'FAILED';
   const statusStyle = renderDuration >= 0 ? BLUE_STYLE : RED_STYLE;
-  const priority = getPriorityFromLanes(update.lanes);
-  const mode = getCommitMode(update.lanes);
+  const lanes = inspectLanes(update.lanes).join(' | ');
   const scope = update.unitOfWork.scope;
   const ownerName = nameOf(scope.type);
   const ownerStack = captureOwnerStack(scope).map(nameOf).join(' > ');
-
   logger.groupCollapsed(
-    `Update #${update.id} %c${status}%c at %c${ownerName}%c in %c${totalDuration.toFixed(1)}ms (tx${txId})`,
+    `Update #${update.id} %c${status} %cat %c${ownerName} %cfor %ctx${txId} %cin %c${totalDuration.toFixed(1)}ms`,
     statusStyle,
     RESET_STYLE,
     ORANGE_STYLE,
     RESET_STYLE,
     GRAY_STYLE,
+    RESET_STYLE,
+    GRAY_STYLE,
   );
-  logger.log(`Under %c${ownerStack}`, BOLD_STYLE);
   if (renderDuration >= 0) {
     logger.log(
-      `Rendered with %c${priority}%c priority after %c${renderDuration.toFixed(1)}ms`,
+      `Rendered with %c${lanes} %cafter %c${renderDuration.toFixed(1)}ms`,
       BOLD_STYLE,
       RESET_STYLE,
       GRAY_STYLE,
@@ -97,19 +95,11 @@ function emitLog(
   }
   if (commitDuration >= 0) {
     logger.log(
-      `Committed with %c${mode}%c mode after %c${commitDuration.toFixed(1)}ms`,
+      `Committed under %c${ownerStack} %cafter %c${commitDuration.toFixed(1)}ms`,
       BOLD_STYLE,
       RESET_STYLE,
       GRAY_STYLE,
     );
   }
   logger.groupEnd();
-}
-
-function getCommitMode(lanes: Lanes): string {
-  return lanes & Lane.SyncLane
-    ? 'synchronous'
-    : lanes & Lane.UserHandlerLane
-      ? 'user-handler'
-      : 'animation-frame';
 }

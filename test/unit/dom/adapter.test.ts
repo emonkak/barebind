@@ -118,19 +118,17 @@ describe('DOMAdapter', () => {
     });
   });
 
-  describe('requestCommit()', () => {
-    it('resolves after executing the callback', async () => {
-      const callback = vi.fn();
-      await adapter.requestCommit(callback);
-      expect(callback).toHaveBeenCalledOnce();
-    });
+  describe('yieldToMain()', () => {
+    it.runIf(window.scheduler)(
+      'uses scheduler.yield when available',
+      async () => {
+        await expect(adapter.yieldToMain()).resolves.toBe(undefined);
+      },
+    );
 
-    it('falls back to setTimeout when requestAnimationFrame never fires', async () => {
-      const callback = vi.fn();
-      vi.stubGlobal('requestAnimationFrame', (_cb: FrameRequestCallback) => 0);
-      vi.stubGlobal('cancelAnimationFrame', (_id: number) => {});
-      await adapter.requestCommit(callback);
-      expect(callback).toHaveBeenCalledOnce();
+    it('falls back to setTimeout when scheduler.yield is unavailable', async () => {
+      vi.stubGlobal('scheduler', undefined);
+      await expect(adapter.yieldToMain()).resolves.toBe(undefined);
     });
   });
 });

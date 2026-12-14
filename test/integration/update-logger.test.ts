@@ -10,13 +10,27 @@ import {
   type UpdateOptions,
 } from 'barebind';
 import { type LoggerInterface, UpdateLogger } from 'barebind/middlewares';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  type Mock,
+  vi,
+} from 'vitest';
 
 describe('UpdateLogger addon', () => {
-  let logger: LoggerInterface;
+  let logger: LoggerInterface & Record<keyof LoggerInterface, Mock>;
   let runtime: Runtime;
   let container: Element;
   let root: DOMRoot;
+
+  function clearLogger() {
+    logger.groupCollapsed.mockClear();
+    logger.groupEnd.mockClear();
+    logger.log.mockClear();
+  }
 
   beforeEach(() => {
     logger = {
@@ -35,54 +49,44 @@ describe('UpdateLogger addon', () => {
     document.body.removeChild(container);
   });
 
-  it.each<[UpdateOptions, string, string]>([
-    [{ flushSync: true }, 'user-blocking', 'synchronous'],
+  it.each<[UpdateOptions, string]>([
+    [{ flushSync: true }, 'SyncLane'],
     [
       {
         handler(commit) {
           commit();
         },
       },
-      'user-blocking',
-      'user-handler',
+      'UserHandlerLane',
     ],
-    [{}, 'background', 'animation-frame'],
+    [{}, 'BackgroundLane'],
   ])(
     'logs an update with $1 priority and $2 mode',
-    async (options, expectedPriority, expectedMode) => {
+    async (options, expectedLanes) => {
       await root.render(html`<div>hello</div>`, options).finished;
 
       expect(logger.groupCollapsed).toHaveBeenCalledOnce();
       expect(logger.groupCollapsed).toHaveBeenCalledWith(
         expect.stringContaining(
-          `Update #1 %cCOMPLETED%c at %c${DOMRoot.name}%c in %c`,
+          `Update #1 %cCOMPLETED %cat %c${DOMRoot.name} %cfor %ctx1 %cin %c`,
         ),
         expect.any(String),
         expect.any(String),
         expect.any(String),
         expect.any(String),
         expect.any(String),
-      );
-      expect(logger.log).toHaveBeenCalledTimes(3);
-      expect(logger.log).toHaveBeenNthCalledWith(
-        1,
-        expect.stringContaining(`Under %c${DOMRoot.name}`),
+        expect.any(String),
         expect.any(String),
       );
-      expect(logger.log).toHaveBeenNthCalledWith(
-        2,
-        expect.stringContaining(
-          `Rendered with %c${expectedPriority}%c priority after %c`,
-        ),
+      expect(logger.log).toHaveBeenCalledTimes(2);
+      expect(logger.log).toHaveBeenCalledWith(
+        expect.stringContaining(`Rendered with %c${expectedLanes} %cafter %c`),
         expect.any(String),
         expect.any(String),
         expect.any(String),
       );
-      expect(logger.log).toHaveBeenNthCalledWith(
-        3,
-        expect.stringContaining(
-          `Committed with %c${expectedMode}%c mode after %c`,
-        ),
+      expect(logger.log).toHaveBeenCalledWith(
+        expect.stringContaining(`Committed under %c${DOMRoot.name} %cafter %c`),
         expect.any(String),
         expect.any(String),
         expect.any(String),
@@ -93,45 +97,48 @@ describe('UpdateLogger addon', () => {
   it('logs an update from the child component', async () => {
     const App = createComponent(function App() {
       const [count, setCount] = this.useState(0);
-      return html`<button @click=${() => setCount((c) => c + 1)}>${count}</button>`;
+      return html`
+        <button @click=${() => {
+          this.startTransition((transition) => {
+            setCount((c) => c + 1, { priority: 'background', transition });
+          });
+        }}>
+          ${count}
+        </button>
+      `;
     });
 
     await root.render(App({})).finished;
+    clearLogger();
 
     container.querySelector('button')!.click();
     await step(runtime);
 
-    expect(logger.groupCollapsed).toHaveBeenCalledTimes(2);
-    expect(logger.groupCollapsed).toHaveBeenNthCalledWith(
-      2,
+    expect(logger.groupCollapsed).toHaveBeenCalledTimes(1);
+    expect(logger.groupCollapsed).toHaveBeenCalledWith(
       expect.stringContaining(
-        `Update #2 %cCOMPLETED%c at %c${App.name}%c in %c`,
+        `Update #2 %cCOMPLETED %cat %c${App.name} %cfor %ctx2 %cin %c`,
       ),
       expect.any(String),
       expect.any(String),
       expect.any(String),
       expect.any(String),
       expect.any(String),
-    );
-    expect(logger.log).toHaveBeenCalledTimes(6);
-    expect(logger.log).toHaveBeenNthCalledWith(
-      4,
-      expect.stringContaining(`Under %c${DOMRoot.name} > ${App.name}`),
+      expect.any(String),
       expect.any(String),
     );
-    expect(logger.log).toHaveBeenNthCalledWith(
-      5,
+    expect(logger.log).toHaveBeenCalledTimes(2);
+    expect(logger.log).toHaveBeenCalledWith(
       expect.stringContaining(
-        `Rendered with %cuser-blocking%c priority after %c`,
+        `Rendered with %cBackgroundLane | TransitionLane %cafter %c`,
       ),
       expect.any(String),
       expect.any(String),
       expect.any(String),
     );
-    expect(logger.log).toHaveBeenNthCalledWith(
-      6,
+    expect(logger.log).toHaveBeenCalledWith(
       expect.stringContaining(
-        `Committed with %canimation-frame%c mode after %c`,
+        `Committed under %c${DOMRoot.name} > ${App.name} %cafter %c`,
       ),
       expect.any(String),
       expect.any(String),
@@ -149,29 +156,32 @@ describe('UpdateLogger addon', () => {
     });
 
     await root.render(App({})).finished;
+    clearLogger();
 
     container.querySelectorAll('button')!.forEach((button) => {
       button.click();
     });
     await step(runtime);
 
-    expect(logger.groupCollapsed).toHaveBeenCalledTimes(3);
-    expect(logger.groupCollapsed).toHaveBeenNthCalledWith(
-      2,
+    expect(logger.groupCollapsed).toHaveBeenCalledTimes(2);
+    expect(logger.groupCollapsed).toHaveBeenCalledWith(
       expect.stringContaining(
-        `Update #2 %cCOMPLETED%c at %c${Child.name}%c in %c`,
+        `Update #2 %cCOMPLETED %cat %c${Child.name} %cfor %ctx2 %cin %c`,
       ),
+      expect.any(String),
+      expect.any(String),
       expect.any(String),
       expect.any(String),
       expect.any(String),
       expect.any(String),
       expect.any(String),
     );
-    expect(logger.groupCollapsed).toHaveBeenNthCalledWith(
-      3,
+    expect(logger.groupCollapsed).toHaveBeenCalledWith(
       expect.stringContaining(
-        `Update #3 %cCOMPLETED%c at %c${Child.name}%c in %c`,
+        `Update #3 %cCOMPLETED %cat %c${Child.name} %cfor %ctx2 %cin %c`,
       ),
+      expect.any(String),
+      expect.any(String),
       expect.any(String),
       expect.any(String),
       expect.any(String),
@@ -190,18 +200,16 @@ describe('UpdateLogger addon', () => {
     expect(logger.groupCollapsed).toHaveBeenCalledOnce();
     expect(logger.groupCollapsed).toHaveBeenCalledWith(
       expect.stringContaining(
-        `Update #1 %cFAILED%c at %c${DOMRoot.name}%c in %c`,
+        `Update #1 %cFAILED %cat %c${DOMRoot.name} %cfor %ctx1 %cin %c`,
       ),
       expect.any(String),
       expect.any(String),
       expect.any(String),
       expect.any(String),
       expect.any(String),
-    );
-    expect(logger.log).toHaveBeenCalledOnce();
-    expect(logger.log).toHaveBeenCalledWith(
-      expect.stringContaining(`Under %c${DOMRoot.name}`),
+      expect.any(String),
       expect.any(String),
     );
+    expect(logger.log).not.toHaveBeenCalled();
   });
 });

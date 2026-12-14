@@ -84,11 +84,11 @@ export interface HostAdapter {
   getRenderLanes(): Lanes;
   renderPortal(element: VPortal): Block;
   renderTemplate(element: VTemplate): Block;
-  requestCommit(callback: () => void): Promise<void>;
   requestCallback(
     callback: () => void | PromiseLike<void>,
     options?: SchedulerPostTaskOptions,
   ): Promise<void>;
+  yieldToMain(): Promise<void>;
 }
 
 export type HostContainer = DocumentFragment | Element;

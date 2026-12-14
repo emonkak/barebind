@@ -427,7 +427,6 @@ async function flush(runtime: Runtime): Promise<void> {
     try {
       const commitBatch: { commit: Commit; handler: CommitHandler | null }[] =
         [];
-      const renderLanes = runtime._renderLanes;
       runtime._txCount++;
 
       try {
@@ -442,20 +441,11 @@ async function flush(runtime: Runtime): Promise<void> {
         runtime._renderLanes = Lane.NoLanes;
       }
 
-      if (commitBatch.length > 0) {
-        const callback = async () => {
-          for (const { commit, handler } of commitBatch) {
-            if (handler !== null) {
-              await handler(commit);
-            } else {
-              commit();
-            }
-          }
-        };
-        if (renderLanes & (Lane.SyncLane | Lane.UserHandlerLane)) {
-          await callback();
+      for (const { commit, handler } of commitBatch) {
+        if (handler !== null) {
+          await handler(commit);
         } else {
-          await runtime._adapter.requestCommit(callback);
+          commit();
         }
       }
 
@@ -469,6 +459,8 @@ async function flush(runtime: Runtime): Promise<void> {
     } finally {
       runtime._updateBatch = [];
     }
+
+    await runtime._adapter.yieldToMain();
   }
 
   runtime._stagedLanes = Lane.NoLanes;
