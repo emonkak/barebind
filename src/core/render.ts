@@ -20,9 +20,9 @@ export class RenderError extends Error {
 }
 
 export function reconcileChildren(
+  newElements: VElement[],
   oldParent: RenderNode,
   newParent: RenderNode,
-  newElements: VElement[],
   provider: Provider | null,
   dispatcher: Dispatcher,
 ): Mutation[] {

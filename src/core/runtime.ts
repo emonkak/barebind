@@ -252,9 +252,9 @@ export class Runtime implements Dispatcher {
         state: (oldNode as RenderNode.FragmentNode).state,
       };
       newNode.state = reconcileChildren(
+        newElement.children,
         oldNode,
         newNode,
-        newElement.children,
         provider,
         this,
       );
