@@ -354,7 +354,7 @@ function getChild<T>(
   return (parent._children ??= new Map()).getOrInsertComputed(key, (key) => {
     const rawDescriptor = getPropertyDescriptor(context, key);
     if (rawDescriptor === undefined) {
-      return new Slice<unknown>(
+      return new Slice(
         { value: undefined },
         key,
         parent,
