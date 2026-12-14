@@ -11,7 +11,7 @@ import { Lane } from '../core/lane.js';
 import { wrap } from '../core/vnode.js';
 import { ContainerPart } from './part.js';
 
-export class DOMRoot implements RenderRoot {
+export abstract class DOMRoot implements RenderRoot {
   /** @internal */
   readonly _dispatcher: Dispatcher;
   /** @internal */
@@ -108,5 +108,8 @@ export function createRoot(
   dispatcher: Dispatcher,
   container: HostContainer,
 ): DOMRoot {
-  return new DOMRoot(dispatcher, container);
+  type Constructor<T extends abstract new (...args: any) => any> = new (
+    ...args: ConstructorParameters<T>
+  ) => InstanceType<T>;
+  return new (DOMRoot as Constructor<typeof DOMRoot>)(dispatcher, container);
 }
